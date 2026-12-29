@@ -8,7 +8,7 @@ export default defineConfig({
   entry: { cli: "src/index.ts" },
   format: ["esm"],
   platform: "node",
-  target: "node18",
+  target: "node22",
   clean: true,
   splitting: false,
   sourcemap: true,

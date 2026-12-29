@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { loadConfig } from "./config.js";
 import { MariaStore } from "./db/mariaStore.js";
 import { createApp } from "./http/app.js";
+import { errorCode, log } from "./util/log.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -16,7 +17,7 @@ async function main(): Promise<void> {
   });
 
   const shutdown = (signal: string): void => {
-    console.log(`[perseus-api] received ${signal}; shutting down`);
+    log("api", "info", "shutdown", { signal });
     server.close(() => {
       void store.close().finally(() => process.exit(0));
     });
@@ -25,10 +26,10 @@ async function main(): Promise<void> {
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));
 
-  console.log(`[perseus-api] listening on :${config.port}`);
+  log("api", "info", "started", { port: config.port });
 }
 
 main().catch((error) => {
-  console.error("[perseus-api] fatal", error);
+  log("api", "error", "fatal", { code: errorCode(error) });
   process.exitCode = 1;
 });

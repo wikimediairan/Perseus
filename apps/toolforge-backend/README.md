@@ -1,7 +1,7 @@
 # Perseus Toolforge Backend
 
 Backend for the Perseus Wikipedia gadget, designed for **Wikimedia Toolforge**
-(Node.js web service + a separate continuous worker + MariaDB).
+(Node.js 22 web service + a separate continuous worker + MariaDB).
 
 This app implements the backend contract implied by
 [`apps/gadget/product-specification.md.md`](../gadget/product-specification.md.md)
@@ -318,7 +318,7 @@ source wiki origin as a second layer.
 
 ## Local development
 
-Node 20+ and a MariaDB/MySQL instance are required.
+Use Node.js 22.12 or newer and a MariaDB/MySQL instance.
 
 ```bash
 pnpm install --filter perseus-toolforge-backend...
@@ -336,7 +336,7 @@ pnpm --filter perseus-toolforge-backend dev:worker
 ```
 
 The API starts on `PORT` (default `8000`). `GET /v1/health` should return
-`{"ok":true}`.
+`ok: true`, the service name and the version from the backend `package.json`.
 
 ### Environment
 
@@ -367,109 +367,36 @@ See `.env.example` for the full list. The important ones:
 
 ## Toolforge deployment
 
-### 1. Create the tool, database, and OAuth consumer
+The existing `perseus` tool uses Toolforge Envvars and two Node.js 22 jobs.
+Both run from `/data/project/perseus/www/js`.
 
-- Create a Toolforge tool (for example `perseus`).
-- Create a Toolforge user database and grant the tool account access.
-- Register an OAuth 2.0 consumer at
-  `https://meta.wikimedia.org/wiki/Special:OAuthConsumerRegistration/propose`.
-  Use a confidential client and set the callback to
-  `https://perseus.toolforge.org/auth/callback` (replace with your domain).
-- Set the environment variables with `toolforge envvars create NAME value`
-  (or the Toolforge UI). Do not commit `.env`.
+| Job | Type | Entry point | Restart |
+| --- | --- | --- | --- |
+| `perseus-api` | Webservice | `dist/api.js` | `toolforge jobs restart perseus-api` |
+| `perseus-worker` | Continuous | `dist/worker.js` | `toolforge jobs restart perseus-worker` |
 
-### 2. Build a deployable directory
+From the repository root, use `pnpm deploy:toolforge --check` to build Core
+and the backend, typecheck, run tests and audit both the workspace and the
+npm runtime lock. `pnpm deploy:toolforge` also transfers the package over SSH
+and installs it in a separate directory using `npm ci` in a Node 22 shell.
+The script runs `npm run migrate` before activation. Review changed SQL before
+using `--reviewed-migrations`. The migration runner skips recorded filenames.
 
-The monorepo uses `workspace:*` for Core, which npm cannot install on Toolforge.
-Core is bundled into `dist/worker.js`; the packaging script writes a clean
-production `package.json`:
+The script keeps the previous directory including dependencies, restarts both
+jobs and checks the public API version and fresh worker startup. It restores
+the previous directory if activation or verification fails. To switch back
+manually use `pnpm deploy:toolforge --rollback`. Rollback covers application
+files only. Keep migrations compatible with the previous release.
 
-```bash
-pnpm --filter @perseus/core build
-pnpm --filter perseus-toolforge-backend build:toolforge
-```
+Use `toolforge jobs list` and `https://perseus.toolforge.org/v1/health` for
+status. The API and worker emit JSON lines with timestamps, service, version,
+level and event. API records use route templates, request IDs, status and
+duration. Worker records include job IDs, outcomes and duration. Keep request
+bodies, credentials and provider error text out of operational logs.
 
-This writes `apps/toolforge-backend/toolforge-dist/`.
-
-### 3. Deploy the API
-
-```bash
-# from your machine, after building
-scp -r apps/toolforge-backend/toolforge-dist/. <shell-user>@login.toolforge.org:/data/project/<tool>/www/js/
-
-# on Toolforge
-become <tool>
-cd $HOME/www/js
-npm install --omit=dev
-npm run migrate
-toolforge webservice node20 start
-```
-
-`service.template` sets one replica, 1 CPU, 1 GiB RAM, and the health check.
-The API is intentionally single-replica because rate limiting is in-process and
-the OAuth/complete page is stateless.
-
-### 4. Deploy the worker
-
-The worker must be a separate continuous job; it must not be started as a
-webservice.
-
-```bash
-toolforge jobs run perseus-worker \
-  --image node20 \
-  --continuous \
-  --command "npm --prefix $HOME/www/js run start:worker" \
-  --mem 1Gi \
-  --cpu 1
-```
-
-Check `toolforge jobs run --help` for the exact flags in your Toolforge
-environment. Only one worker is expected. The lease columns make a second
-worker safe, but the MVP is sized for one.
-
-### Redeploy Core and worker changes to an existing tool
-
-From the repository root on your development machine, rebuild Core before the
-backend bundle. Replace `<shell-user>` with your Wikimedia developer shell
-username and `<tool>` with the Toolforge tool name:
-
-```bash
-pnpm --filter @perseus/core build
-pnpm --filter perseus-toolforge-backend build:toolforge
-scp -r apps/toolforge-backend/toolforge-dist/. <shell-user>@login.toolforge.org:/data/project/<tool>/www/js/
-ssh <shell-user>@login.toolforge.org
-```
-
-On the Toolforge bastion, switch to the tool account, install the packaged
-runtime dependencies inside the Node 20 webservice shell, then restart both
-long-running processes:
-
-```bash
-become <tool>
-toolforge webservice node20 shell
-cd "$HOME/www/js"
-npm install --omit=dev
-npm run migrate
-exit
-toolforge webservice node20 restart
-toolforge jobs restart perseus-worker
-toolforge jobs show perseus-worker
-toolforge jobs logs perseus-worker
-```
-
-Apply `002_token_usage.sql` before restarting the API and worker. Check `/v1/health`, run a fresh
-translation that needs an individual segment fallback, and confirm the job
-reaches `completed` with no protocol markers in its output. An existing failed
-job may be retried through `POST /v1/jobs/:id/retry` after the worker restarts.
-
-### 5. Verify
-
-- `https://<tool>.toolforge.org/v1/health`
-- `GET /auth/login?origin=https://en.wikipedia.org` opens Meta OAuth.
-- After login, `/auth/complete` posts to the opener.
-- Create a job from an eligible article and watch `/v1/jobs/:id` progress.
-- Completed jobs produce `/v1/jobs/:id/output/article.wiki`.
-- Check worker logs with `toolforge jobs logs perseus-worker` (or the jobs UI).
+The runtime and workspace pin `htmlparser2` 11 for `linkedom` to use the
+patched `domutils` 4 line. Keep the two override configurations aligned
+and retest DOM parsing when updating these packages.
 
 ## Database
 

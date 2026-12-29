@@ -44,7 +44,12 @@ await writeFile(
       version: packageJson.version,
       private: true,
       type: "module",
-      engines: { node: ">=20" },
+      engines: packageJson.engines,
+      overrides: {
+        linkedom: { htmlparser2: "11.0.0" },
+        domutils: "4.1.2",
+        "css-what": "8.1.0",
+      },
       scripts: {
         start: "node dist/api.js",
         "start:worker": "node dist/worker.js",

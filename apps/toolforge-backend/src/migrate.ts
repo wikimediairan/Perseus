@@ -2,6 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import mysql from "mysql2/promise";
 import { loadConfig } from "./config.js";
+import { errorCode, log } from "./util/log.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -40,7 +41,7 @@ async function main(): Promise<void> {
 
     for (const file of files) {
       if (applied.has(file)) {
-        console.log(`skip ${file}`);
+        log("migrate", "info", "skipped", { file });
         continue;
       }
 
@@ -60,7 +61,7 @@ async function main(): Promise<void> {
           [file, new Date()],
         );
         await connection.commit();
-        console.log(`applied ${file}`);
+        log("migrate", "info", "applied", { file });
       } catch (error) {
         await connection.rollback();
         throw error;
@@ -72,6 +73,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-  console.error(error);
+  log("migrate", "error", "failed", { code: errorCode(error) });
   process.exitCode = 1;
 });

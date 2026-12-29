@@ -1,6 +1,6 @@
 # Toolforge web service template for the Perseus API.
-# Start with: toolforge webservice node20 start
-type: node20
+# The existing perseus-api webservice is managed through Toolforge Jobs.
+type: node22
 cpu: 1
 mem: 1Gi
 replicas: 1

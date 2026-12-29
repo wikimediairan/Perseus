@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import manifest from "../package.json" with { type: "json" };
 import { issueGadgetCode } from "../src/auth/gadgetCode.js";
 import type { AppConfig } from "../src/config.js";
 import { MemoryStore } from "../src/db/memoryStore.js";
@@ -75,6 +76,45 @@ function bearer(token: string): HeadersInit {
 }
 
 describe("API auth and ownership", () => {
+  it("reports the package version without authentication", async () => {
+    const { app } = await fixture();
+    const response = await app.request("/v1/health");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      version: manifest.version,
+    });
+  });
+
+  it("logs the route template and excludes request data and exception text", async () => {
+    const { app, store, token } = await fixture();
+    vi.spyOn(store, "getJobSummary").mockRejectedValue(
+      new Error("private-error"),
+    );
+    const output = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await app.request(
+        "/v1/jobs/private-id?key=private-query",
+        {
+          headers: { ...bearer(token), "X-Request-Id": "test-request" },
+        },
+      );
+      expect(response.status).toBe(500);
+      const lines = output.mock.calls.map(([line]) => JSON.parse(line));
+      expect(lines).toContainEqual(
+        expect.objectContaining({
+          event: "request",
+          route: "/v1/jobs/:id",
+          requestId: "test-request",
+          status: 500,
+        }),
+      );
+      expect(JSON.stringify(lines)).not.toMatch(/private-|ps_test-token/);
+    } finally {
+      output.mockRestore();
+    }
+  });
+
   it("shows only the current account balance and refuses creation before fetching the article", async () => {
     const { store, token } = await fixture();
     const app = createApp({

@@ -1,6 +1,7 @@
 import "../runtime/dom.js";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
+import { matchedRoutes } from "hono/route";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { issueGadgetCode, redeemGadgetCode } from "../auth/gadgetCode.js";
@@ -35,6 +36,7 @@ import { defaults, requireCredit } from "../quota.js";
 import { ApiError, isApiError } from "../util/errors.js";
 import { newId, newToken, sha256 } from "../util/ids.js";
 import { JobLogger } from "../util/jobLogger.js";
+import { log, version } from "../util/log.js";
 import { RateLimiter } from "../util/rateLimit.js";
 import { addMinutes } from "../util/time.js";
 import {
@@ -151,8 +153,8 @@ function completePage(code: string, origin: string): string {
           window.opener.postMessage({ type: "perseus-auth", code: code }, targetOrigin);
           setTimeout(function () { window.close(); }, 250);
         }
-      } catch (error) {
-        console.error("Perseus auth handoff failed", error);
+      } catch {
+        console.error("Perseus auth handoff failed");
       }
     })();
   </script>
@@ -175,10 +177,30 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
   const authLimiter = new RateLimiter();
 
   app.use("*", async (c, next) => {
-    const requestId = c.req.header("X-Request-Id") ?? newId();
+    const started = performance.now();
+    const suppliedId = c.req.header("X-Request-Id");
+    const requestId =
+      suppliedId && /^[a-zA-Z0-9_-]{1,64}$/.test(suppliedId)
+        ? suppliedId
+        : newId();
     c.set("requestId", requestId);
     c.header("X-Request-Id", requestId);
     await next();
+    const status = c.res.status;
+    const route = matchedRoutes(c).at(-1)?.path ?? "unmatched";
+    if (route === "/v1/health" && status === 200) return;
+    log(
+      "api",
+      status >= 500 ? "error" : status >= 400 ? "warn" : "info",
+      "request",
+      {
+        requestId,
+        method: c.req.method,
+        route,
+        status,
+        durationMs: Math.round(performance.now() - started),
+      },
+    );
   });
 
   app.use(
@@ -208,7 +230,7 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
     c.json({
       ok: true,
       service: "perseus-toolforge-backend",
-      version: "0.1.0",
+      version,
     }),
   );
 
@@ -786,17 +808,11 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
           },
         };
 
-    console.error(
-      JSON.stringify({
-        level: "error",
-        requestId,
-        method: c.req.method,
-        path: c.req.path,
-        status,
-        code: body.error.code,
-        message: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    log("api", status >= 500 ? "error" : "warn", "request_error", {
+      requestId,
+      status,
+      code: body.error.code,
+    });
 
     return c.json(body, status);
   });

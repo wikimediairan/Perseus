@@ -4,6 +4,7 @@ import { loadConfig } from "./config.js";
 import { MariaStore } from "./db/mariaStore.js";
 import { processJob } from "./jobs/processor.js";
 import { newWorkerId } from "./util/ids.js";
+import { errorCode, log } from "./util/log.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -16,14 +17,14 @@ async function main(): Promise<void> {
   let lastPurge = 0;
 
   const shutdown = (signal: string): void => {
-    console.log(`[perseus-worker] received ${signal}; finishing current job`);
+    log("worker", "info", "shutdown", { workerId, signal });
     stopping = true;
   };
 
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));
 
-  console.log(`[perseus-worker] started as ${workerId}`);
+  log("worker", "info", "started", { workerId });
 
   while (!stopping) {
     const now = Date.now();
@@ -34,10 +35,13 @@ async function main(): Promise<void> {
         await store.ledger.sweep(config.jobMetadataRetentionDays);
         const expired = await store.expireJobs(new Date());
         if (expired > 0) {
-          console.log(`[perseus-worker] expired ${expired} job(s)`);
+          log("worker", "info", "expired_jobs", { workerId, count: expired });
         }
       } catch (error) {
-        console.error("[perseus-worker] expiry sweep failed", error);
+        log("worker", "error", "expiry_failed", {
+          workerId,
+          code: errorCode(error),
+        });
       }
     }
 
@@ -50,16 +54,20 @@ async function main(): Promise<void> {
         );
         const removed = await store.purgeOldJobs(cutoff);
         if (purged > 0) {
-          console.log(`[perseus-worker] purged ${purged} chunk row(s)`);
+          log("worker", "info", "purged_chunks", { workerId, count: purged });
         }
         if (removed > 0) {
-          console.log(`[perseus-worker] purged ${removed} old job(s)`);
+          log("worker", "info", "purged_jobs", { workerId, count: removed });
         }
       } catch (error) {
-        console.error("[perseus-worker] payload purge failed", error);
+        log("worker", "error", "purge_failed", {
+          workerId,
+          code: errorCode(error),
+        });
       }
     }
 
+    let jobId: string | undefined;
     try {
       const job = await store.claimNextJob(workerId, config.workerLeaseSeconds);
       if (!job) {
@@ -69,20 +77,38 @@ async function main(): Promise<void> {
         continue;
       }
 
-      console.log(`[perseus-worker] claimed job ${job.id}`);
+      jobId = job.id;
+      const started = performance.now();
+      log("worker", "info", "claimed", { workerId, jobId });
       await processJob(store, config, job);
-      console.log(`[perseus-worker] finished job ${job.id}`);
+      const result = await store.getJobSummary(jobId);
+      log(
+        "worker",
+        result?.status === "failed" ? "error" : "info",
+        "finished",
+        {
+          workerId,
+          jobId,
+          status: result?.status ?? "missing",
+          code: result?.errorCode ?? undefined,
+          durationMs: Math.round(performance.now() - started),
+        },
+      );
     } catch (error) {
-      console.error("[perseus-worker] job loop error", error);
+      log("worker", "error", "loop_failed", {
+        workerId,
+        jobId,
+        code: errorCode(error),
+      });
       await new Promise((resolve) => setTimeout(resolve, config.workerPollMs));
     }
   }
 
   await store.close();
-  console.log("[perseus-worker] stopped");
+  log("worker", "info", "stopped", { workerId });
 }
 
 main().catch((error) => {
-  console.error("[perseus-worker] fatal", error);
+  log("worker", "error", "fatal", { code: errorCode(error) });
   process.exitCode = 1;
 });
