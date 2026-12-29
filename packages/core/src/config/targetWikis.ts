@@ -1,4 +1,4 @@
-export type TargetWikiCode = "fa" | "tj";
+export type TargetWikiCode = "fa" | "tg";
 
 const COMMON_TEMPLATE_REMOVAL_DENYLIST = [
   "Use mdy dates",
@@ -64,11 +64,11 @@ export const TARGET_WIKIS: Record<TargetWikiCode, TargetWikiDefinition> = {
       referencesTemplateParams: { چپ‌چین: "بله" },
     },
   },
-  tj: {
-    code: "tj",
+  tg: {
+    code: "tg",
     displayName: "Tajik Wikipedia",
     languageName: "Tajik",
-    domain: "tj.wikipedia.org",
+    domain: "tg.wikipedia.org",
     create: "Википедиа:Эҷоди_мақола",
     draft: "",
     move: "Википедиа:Дархости_интиқол",

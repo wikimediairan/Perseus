@@ -44,7 +44,7 @@ export function buildPerseusConfig(options: CliConfigOptions): PerseusConfig {
   if (!isTargetWikiCode(targetWikiRaw)) {
     throw new PerseusError(
       "ConfigurationError",
-      `Unsupported target wiki "${targetWikiRaw}". Supported: fa, tj.`,
+      `Unsupported target wiki "${targetWikiRaw}". Supported: fa, tg.`,
     );
   }
 

@@ -29,7 +29,7 @@ const skippedChunkSchema = z.object({
 
 export const translateResponse = z.object({
   source: articleSourceRefSchema,
-  targetWiki: z.enum(["fa", "tj"]),
+  targetWiki: z.enum(["fa", "tg"]),
   totalChunks: z.number().int().positive(),
   translated: z.array(translatedChunkSchema),
   failed: z.array(failedChunkSchema),

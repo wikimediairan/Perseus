@@ -64,7 +64,7 @@ program
     "Output directory for the .txt and .session.json files",
     "./output",
   )
-  .option("--target-wiki <code>", "Target wiki code (fa or tj)", "fa")
+  .option("--target-wiki <code>", "Target wiki code (fa or tg)", "fa")
   .action(
     async (
       wikipediaUrl: string,

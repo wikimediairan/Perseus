@@ -27,7 +27,7 @@ const FA_TARGET_WIKI: TargetWikiDefinition = {
 
 const TJ_TARGET_WIKI: TargetWikiDefinition = {
   ...FA_TARGET_WIKI,
-  code: "tj",
+  code: "tg",
   displayName: "Tajik Wikipedia",
   interwikiFallbackTemplate: null,
   translationDisclosureTemplate: null,
@@ -375,7 +375,7 @@ describe("WikitextGenerator — translation disclosure template", () => {
     expect(result.startsWith("{{ترجمه با کمک مدل‌های بزرگ زبانی}}")).toBe(true);
   });
 
-  it("does NOT prepend anything for Tajik (tj)", async () => {
+  it("does NOT prepend anything for Tajik (tg)", async () => {
     const html = `<p>Hello.</p>`;
     const ir = buildIRFromParsoidHtml(html, "Test");
 

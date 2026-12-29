@@ -6,6 +6,16 @@ import {
   DEFAULT_OPENROUTER_MODEL,
 } from "../src/config/Config";
 
+import { getTargetWiki, isTargetWikiCode } from "../src/config/targetWikis";
+
+it("uses the same Tajik code for the site, target and domain", () => {
+  expect(isTargetWikiCode("tj")).toBe(false);
+  expect(getTargetWiki("tg")).toMatchObject({
+    code: "tg",
+    domain: "tg.wikipedia.org",
+  });
+});
+
 describe("LLMProviderConfig", () => {
   it("DEFAULT_CONFIG still defaults to OpenRouter, unchanged", () => {
     expect(DEFAULT_CONFIG.activeProvider).toEqual({

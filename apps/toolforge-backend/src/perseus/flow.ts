@@ -9,7 +9,6 @@ import {
   LLMTranslator,
   type Logger,
   SizeBoundedChunker,
-  type TargetWikiDefinition,
   type TranslatedChunk,
   WIKIMEDIA_MODELS,
   WikidataLinkResolver,
@@ -36,29 +35,35 @@ export interface PreparedArticle {
   needsReferencesList: boolean;
 }
 
-/**
- * Perseus Core historically calls the Tajik target "tj" even though the
- * Wikipedia site code and domain are "tg". Keep the public Toolforge contract
- * on "tg" and adapt to Core's internal definition without changing the
- * desktop pipeline.
- */
-function targetDefinition(targetWiki: TargetWikiCode): TargetWikiDefinition {
-  const base = getTargetWiki(targetWiki === "tg" ? "tj" : "fa");
-  if (targetWiki === "fa") return base;
-  return {
-    ...base,
-    code: "tg" as unknown as TargetWikiDefinition["code"],
-    displayName: "Tajik Wikipedia",
-    domain: "tg.wikipedia.org",
-  };
-}
-
 export async function prepareSelectedArticle(
   config: AppConfig,
   sourceHtml: string,
   sourceTitle: string,
   sourceDomain: string,
   targetWiki: TargetWikiCode,
+  selection: SectionSelection,
+  logger: Logger,
+): Promise<PreparedArticle> {
+  const article = await planSelectedArticle(
+    config,
+    sourceHtml,
+    sourceTitle,
+    sourceDomain,
+    selection,
+    logger,
+  );
+  // Link resolution only updates targets, never the text sent to the model.
+  await new WikidataLinkResolver(getTargetWiki(targetWiki), logger).resolve(
+    article.ir,
+  );
+  return article;
+}
+
+export async function planSelectedArticle(
+  config: AppConfig,
+  sourceHtml: string,
+  sourceTitle: string,
+  sourceDomain: string,
   selection: SectionSelection,
   logger: Logger,
 ): Promise<PreparedArticle> {
@@ -69,12 +74,6 @@ export async function prepareSelectedArticle(
     logger,
     sourceDomain,
   );
-
-  const resolver = new WikidataLinkResolver(
-    targetDefinition(targetWiki),
-    logger,
-  );
-  await resolver.resolve(ir);
 
   const worklist = await new WikipediaExtractor().extract(ir);
   const chunks = await new SizeBoundedChunker().chunk(worklist);
@@ -141,7 +140,7 @@ export function createTranslator(
   return new LLMTranslator(
     textProvider,
     new DefaultPromptManager(),
-    targetDefinition(targetWiki),
+    getTargetWiki(targetWiki),
     logger,
   );
 }
@@ -193,10 +192,7 @@ export async function assemble(
   normalizeAttributeEntities(current);
 
   const generator = new WikipediaWikitextGenerator();
-  let wikitext = await generator.generate(
-    current,
-    targetDefinition(targetWiki),
-  );
+  let wikitext = await generator.generate(current, getTargetWiki(targetWiki));
   const generatedRoot =
     current.structure.document.getElementById("perseus-root");
   if (!generatedRoot) {

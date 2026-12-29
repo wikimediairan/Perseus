@@ -8,7 +8,7 @@ export type WikimediaRequest = {
     revisionId: number;
   };
   chunk: `chunk-${number}` | "all";
-  targetWiki: "fa" | "tj";
+  targetWiki: "fa" | "tg";
 };
 
 export interface WikimediaResponse {

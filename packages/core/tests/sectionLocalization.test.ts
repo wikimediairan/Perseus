@@ -37,7 +37,7 @@ const FA_TARGET_WIKI: TargetWikiDefinition = {
 
 const TJ_TARGET_WIKI: TargetWikiDefinition = {
   ...FA_TARGET_WIKI,
-  code: "tj",
+  code: "tg",
   displayName: "Tajik Wikipedia",
   sectionLocalization: null,
 };
@@ -147,7 +147,7 @@ describe("localizeReferenceSections", () => {
     expect(readTemplate(root).name).toBe("پانویس");
   });
 
-  it("is a no-op when there is no sectionLocalization config for the target wiki (e.g. tj)", () => {
+  it("is a no-op when there is no sectionLocalization config for the target wiki (e.g. tg)", () => {
     const root = buildRoot(`<h2>Notes</h2>${transclusion("reflist")}`);
 
     const count = localizeReferenceSections(root, null);
@@ -214,7 +214,7 @@ describe("WikitextGenerator — Notes/References section localization integratio
     expect(result).toBe("== پانویس ==\n{{پانویس}}");
   });
 
-  it("leaves Notes/References completely unchanged for tj (no config yet)", async () => {
+  it("leaves Notes/References completely unchanged for tg (no config yet)", async () => {
     const html = `<h2>Notes</h2>${transclusion("reflist")}`;
     const ir = buildIRFromParsoidHtml(html, "Test");
 

@@ -46,12 +46,12 @@ describe("Maintenance/navigation template removal — issues 2 and 5", () => {
     },
   );
 
-  it("removes the same templates for the tj target wiki (shared denylist)", () => {
+  it("removes the same templates for the tg target wiki (shared denylist)", () => {
     const root = parseBody(transclusion("Use American English", "t1"));
 
     const removed = removeDenylistedTemplates(
       root,
-      TARGET_WIKIS.tj.templateRemovalDenylist,
+      TARGET_WIKIS.tg.templateRemovalDenylist,
     );
 
     expect(removed).toBe(1);
