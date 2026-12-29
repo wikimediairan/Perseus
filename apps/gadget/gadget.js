@@ -13,7 +13,7 @@
     if (!match || ["fa", "tg", "www"].includes(match[1].toLowerCase())) {
       return null;
     }
-    return match[1].toLowerCase() + "wiki";
+    return `${match[1].toLowerCase()}wiki`;
   }
 
   function normalizeTitle(title) {
@@ -24,7 +24,7 @@
   }
 
   function sameSource(job, wiki, title, pageId) {
-    if (!job || !job.source || job.source.wiki !== wiki) return false;
+    if (!job?.source || job.source.wiki !== wiki) return false;
     if (pageId > 0 && job.source.pageId > 0) {
       return job.source.pageId === pageId;
     }
@@ -84,7 +84,7 @@
     let found = false;
     visitSections(sections, (section) => {
       const item = selection.sections[section.id];
-      if (section.hasOwnText && item && item.selected && item.ownText) {
+      if (section.hasOwnText && item?.selected && item.ownText) {
         found = true;
       }
     });
@@ -111,7 +111,7 @@
       const url = new URL(raw);
       if (
         url.protocol === "https:" &&
-        url.hostname === target + ".wikipedia.org"
+        url.hostname === `${target}.wikipedia.org`
       )
         return url.href;
     } catch (_) {}
@@ -207,7 +207,7 @@
       INVALID_SESSION: "نشست ورود منقضی شده است. دوباره وارد شوید.",
       UNAUTHORIZED: "نشست ورود منقضی شده است. دوباره وارد شوید.",
     };
-    if (error && error.code && known[error.code]) return known[error.code];
+    if (error?.code && known[error.code]) return known[error.code];
     if (error && error.name === "AbortError") {
       return "پاسخ سرور دیر رسید. وضعیت ترجمه را دوباره بررسی کنید.";
     }
@@ -266,7 +266,7 @@
     if (options.body !== undefined)
       headers["Content-Type"] = "application/json";
     if (options.auth !== false && this.getToken()) {
-      headers.Authorization = "Bearer " + this.getToken();
+      headers.Authorization = `Bearer ${this.getToken()}`;
     }
     try {
       const response = await fetch(this.base + path, {
@@ -282,11 +282,8 @@
       }
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        const failure = new Error(
-          (payload.error && payload.error.message) || "API error",
-        );
-        failure.code =
-          (payload.error && payload.error.code) || "HTTP_" + response.status;
+        const failure = new Error(payload.error?.message || "API error");
+        failure.code = payload.error?.code || `HTTP_${response.status}`;
         failure.status = response.status;
         failure.requestId = response.headers.get("X-Request-Id");
         throw failure;
@@ -312,7 +309,7 @@
       this.token = win.sessionStorage.getItem(SESSION_KEY);
     } catch (_) {}
     this.api = new Api(
-      win.PerseusGadgetConfig && win.PerseusGadgetConfig.apiBaseUrl,
+      win.PerseusGadgetConfig?.apiBaseUrl,
       () => this.token,
       () => {
         this.clearSession();
@@ -429,8 +426,7 @@
 
   Gadget.prototype.requestError = function (error) {
     this.error = errorText(error);
-    if (error && error.requestId)
-      this.error += " شناسهٔ درخواست: " + error.requestId;
+    if (error?.requestId) this.error += ` شناسهٔ درخواست: ${error.requestId}`;
     this.render();
   };
 
@@ -481,9 +477,9 @@
         title: this.title,
         targetWiki: target,
       });
-      const source = await this.api.request("/v1/source?" + query.toString());
+      const source = await this.api.request(`/v1/source?${query.toString()}`);
       if (requestId !== this.sourceRequest) return;
-      const oldRevision = this.source && this.source.page.revisionId;
+      const oldRevision = this.source?.page.revisionId;
       this.source = source;
       this.inspectedTarget = target;
       if (!this.selection || oldRevision !== source.page.revisionId) {
@@ -527,12 +523,9 @@
     const id = this.currentJob.id;
     try {
       const results = await Promise.all([
-        this.api.request("/v1/jobs/" + encodeURIComponent(id)),
+        this.api.request(`/v1/jobs/${encodeURIComponent(id)}`),
         this.api.request(
-          "/v1/jobs/" +
-            encodeURIComponent(id) +
-            "/events?after=" +
-            this.eventsAfter,
+          `/v1/jobs/${encodeURIComponent(id)}/events?after=${this.eventsAfter}`,
         ),
       ]);
       if (!this.currentJob || this.currentJob.id !== id) return;
@@ -570,7 +563,7 @@
     this.render();
     try {
       const blob = await this.api.request(
-        "/v1/jobs/" + encodeURIComponent(id) + "/output/article.wiki",
+        `/v1/jobs/${encodeURIComponent(id)}/output/article.wiki`,
         { file: true },
       );
       const wikitext = await blob.text();
@@ -782,16 +775,14 @@
       const cost = (e.estimatedCostMicros / 1000000).toLocaleString("fa-IR", {
         maximumFractionDigits: 6,
       });
-      panel.append(
-        make("strong", "", "برآورد ترجمهٔ " + number(e.chunks) + " قطعه"),
-      );
+      panel.append(make("strong", "", `برآورد ترجمهٔ ${number(e.chunks)} قطعه`));
       const list = make("dl");
       for (const [label, value] of [
-        ["مصرف تقریبی", number(e.totalTokens) + " توکن"],
-        ["هزینهٔ تخمینی سرویس", cost + " دلار"],
-        ["اعتبار آزاد فعلی", number(this.quota.available) + " توکن"],
-        ["اعتبار آزاد موردنیاز", number(e.requiredTokens) + " توکن"],
-        ["ماندهٔ احتمالی پس از ترجمه", number(e.remainingTokens) + " توکن"],
+        ["مصرف تقریبی", `${number(e.totalTokens)} توکن`],
+        ["هزینهٔ تخمینی سرویس", `${cost} دلار`],
+        ["اعتبار آزاد فعلی", `${number(this.quota.available)} توکن`],
+        ["اعتبار آزاد موردنیاز", `${number(e.requiredTokens)} توکن`],
+        ["ماندهٔ احتمالی پس از ترجمه", `${number(e.remainingTokens)} توکن`],
       ]) {
         list.append(make("dt", "", label), make("dd", "", value));
       }
@@ -857,7 +848,7 @@
         targetWiki: this.target,
       });
       const lookup = await this.api.request(
-        "/v1/jobs/lookup?" + query.toString(),
+        `/v1/jobs/lookup?${query.toString()}`,
       );
       if (lookup.kind === "active") {
         this.setJob(lookup.job);
@@ -917,7 +908,7 @@
     this.render();
     try {
       const result = await this.api.request(
-        "/v1/jobs/" + encodeURIComponent(this.currentJob.id) + "/" + action,
+        `/v1/jobs/${encodeURIComponent(this.currentJob.id)}/${action}`,
         { method: "POST" },
       );
       this.currentJob = result.job;
@@ -943,10 +934,7 @@
     this.busy = true;
     this.render();
     try {
-      if (
-        this.win.navigator.clipboard &&
-        this.win.navigator.clipboard.writeText
-      ) {
+      if (this.win.navigator.clipboard?.writeText) {
         await this.win.navigator.clipboard.writeText(wikitext);
       } else {
         const field = make("textarea", "perseus-copy-fallback");
@@ -999,10 +987,9 @@
     this.syncEstimate();
     const scrollTop = this.panel.querySelector(".perseus-body")?.scrollTop || 0;
     const active = document.activeElement;
-    const focusKey =
-      this.panel.contains(active) && active.dataset && active.dataset.focus;
+    const focusKey = this.panel.contains(active) && active.dataset?.focus;
     const oldLog = this.panel.querySelector(".perseus-log");
-    const logScroll = oldLog && oldLog.scrollTop;
+    const logScroll = oldLog?.scrollTop;
     const header = make("div", "perseus-header");
     const title = make("h2", "", "Perseus");
     const close = button(
@@ -1027,7 +1014,7 @@
         make(
           "span",
           "",
-          this.user ? "حساب: " + this.user.username : "حساب متصل",
+          this.user ? `حساب: ${this.user.username}` : "حساب متصل",
         ),
         button(
           "خروج",
@@ -1128,13 +1115,10 @@
     const box = make("section", "perseus-card");
     box.append(make("h3", "", "وضعیت ترجمه"));
     const heading = make("p", "perseus-job-title");
-    heading.textContent =
-      job.source.title + " ← " + (TARGETS[job.targetWiki] || job.targetWiki);
+    heading.textContent = `${job.source.title} ← ${TARGETS[job.targetWiki] || job.targetWiki}`;
     heading.dir = "auto";
     box.append(heading);
-    box.append(
-      make("p", "", stageText(job.stage) + " · " + job.progress + "٪"),
-    );
+    box.append(make("p", "", `${stageText(job.stage)} · ${job.progress}٪`));
     const progress = make("progress", "perseus-progress");
     progress.max = 100;
     progress.value = Math.max(0, Math.min(100, Number(job.progress) || 0));
@@ -1157,7 +1141,7 @@
         make(
           "p",
           "perseus-error",
-          errorText(job.error) + " (" + job.error.code + ")",
+          `${errorText(job.error)} (${job.error.code})`,
         ),
       );
     }
@@ -1293,13 +1277,7 @@
       ? this.events
           .map(
             (event) =>
-              "[" +
-              new Date(event.createdAt).toLocaleTimeString("fa-IR") +
-              "] " +
-              event.code +
-              " — " +
-              event.message +
-              (event.data ? "\n" + JSON.stringify(event.data) : ""),
+              `[${new Date(event.createdAt).toLocaleTimeString("fa-IR")}] ${event.code} — ${event.message}${event.data ? `\n${JSON.stringify(event.data)}` : ""}`,
           )
           .join("\n")
       : "هنوز رویدادی ثبت نشده است.";
@@ -1356,8 +1334,8 @@
           this.render();
           void this.inspectSource(code);
         },
-        "perseus-target" + (this.target === code ? " is-selected" : ""),
-        "target-" + code,
+        `perseus-target${this.target === code ? " is-selected" : ""}`,
+        `target-${code}`,
         this.busy || Boolean(this.activeJob),
       );
       control.setAttribute("aria-pressed", String(this.target === code));
@@ -1367,8 +1345,7 @@
     const equivalentUrl =
       this.target &&
       this.inspectedTarget === this.target &&
-      this.source.targetEquivalent &&
-      this.source.targetEquivalent.found &&
+      this.source.targetEquivalent?.found &&
       safeEquivalentUrl(this.source.targetEquivalent.url, this.target);
     if (equivalentUrl) {
       const equivalent = make("p", "perseus-note");
@@ -1432,7 +1409,7 @@
     input.checked = state.all;
     input.indeterminate = state.some && !state.all;
     input.disabled = this.busy || Boolean(this.activeJob);
-    input.dataset.focus = "section-" + section.id;
+    input.dataset.focus = `section-${section.id}`;
     input.addEventListener("change", () => {
       setBranch(this.selection, section, input.checked);
       this.render();
@@ -1441,16 +1418,14 @@
     sectionTitle.dir = "auto";
     label.append(input, sectionTitle);
     row.append(label);
-    if (section.hasOwnText && section.children && section.children.length) {
+    if (section.hasOwnText && section.children?.length) {
       const own = make("label", "perseus-own-text");
       const ownInput = make("input");
       ownInput.type = "checkbox";
       const current = this.selection.sections[section.id];
-      ownInput.checked = Boolean(
-        current && current.selected && current.ownText,
-      );
+      ownInput.checked = Boolean(current?.selected && current.ownText);
       ownInput.disabled = this.busy || Boolean(this.activeJob);
-      ownInput.dataset.focus = "own-" + section.id;
+      ownInput.dataset.focus = `own-${section.id}`;
       ownInput.addEventListener("change", () => {
         setOwnText(this.selection, section, ownInput.checked);
         this.render();
@@ -1459,7 +1434,7 @@
       row.append(own);
     }
     item.append(row);
-    if (section.children && section.children.length) {
+    if (section.children?.length) {
       const children = make("ul", "perseus-tree");
       section.children.forEach((child) => {
         children.append(this.renderSection(child));

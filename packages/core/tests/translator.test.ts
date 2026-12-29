@@ -369,7 +369,7 @@ describe("targeted repair", () => {
       "[[SEGMENT 1]]\nسلام\n[[SEGMENT 2]]\nالف\n[[SEGMENT 2]]\nب",
     );
     const provider = fakeProvider([
-      { translatedText: "```text\n" + response + "\n```" },
+      { translatedText: `\`\`\`text\n${response}\n\`\`\`` },
       { translatedText: "دنیا" },
     ]);
     await new LLMTranslator(
