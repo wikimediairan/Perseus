@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Biome check (no errors, warnings, or infos)
+        run: pnpm lint:check
+
+      - name: Typecheck workspaces
+        run: |
+          pnpm --filter @perseus/core typecheck
+          pnpm --filter perseus-cli typecheck
+          pnpm --filter perseus-toolforge-backend typecheck
+          pnpm --filter perseus-backend typecheck
+          pnpm --filter perseus-desktop exec tsc --noEmit
+
+      - name: Run tests
+        run: |
+          pnpm test
+          node --test apps/gadget/tests/gadget.test.cjs
+
+      - name: Build workspaces
+        run: pnpm build

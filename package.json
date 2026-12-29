@@ -6,6 +6,7 @@
     "prepare": "simple-git-hooks",
     "test": "nx run-many -t test",
     "lint": "biome check --write .",
+    "lint:check": "node scripts/check-biome.mjs",
     "format": "biome format --write .",
     "dev:desktop": "pnpm --filter perseus-desktop tauri dev",
     "build": "nx run-many -t build",
@@ -28,7 +29,7 @@
     "simple-git-hooks": "^2.13.1"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpm lint",
+    "pre-commit": "pnpm lint:check",
     "pre-push": "pnpm --filter @perseus/core test"
   }
 }
