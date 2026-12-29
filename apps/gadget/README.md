@@ -98,6 +98,40 @@ the client asks for explicit confirmation. A backend `RESULT_EXISTS` response
 caused by a race is shown as an error; the user can retry after refreshing the
 job state.
 
+## Estimate before starting
+
+After a language or selection change, the gadget waits 650 ms and sends
+the pinned revision and section choices to `POST /v1/estimate`. A new
+selection cancels the previous preview. Start stays disabled until the
+current estimate arrives. The panel shows approximate input and output
+tokens, service cost in USD at the configured maximum rates, credit needed
+for sequential reservations and the expected remaining balance. No money
+or tokens are reserved during this step.
+
+If projected spending plus a later reservation might exceed the available
+budget, the user must confirm the risk of a partial result. When a single
+reservation exceeds available credit, the user can reduce the selection
+or refresh the estimate after the balance changes. The server checks again
+before creating the job. Deploy the updated API before publishing the gadget.
+
+## Token balance
+
+The panel reads the signed-in account's available, reserved and spent tokens
+from `/v1/me` and job polling. It displays the daily UTC reset in local time.
+The server checks each reservation again. A small positive balance may still
+be insufficient for the next chunk. Automatic repairs are service-funded.
+A manual retry can consume credit for new translations. When credit runs
+out, the owner can still retrieve an existing result or finalize a partial
+translation without another model call.
+
+## Partial translation recovery
+
+If a translation fails after some text has been saved, the owner can retry
+unresolved text or choose to finish with original-language text. Finishing
+requires confirmation and ends the job. The worker uses no new LLM requests
+for this action. The panel labels partial results and shows the remaining
+unit count. Closing the panel leaves the choice open until expiry.
+
 ## Local checks
 
 ```powershell

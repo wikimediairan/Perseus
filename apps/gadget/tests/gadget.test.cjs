@@ -2,6 +2,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   sourceWikiFromHost,
+  Gadget,
+  estimateAdvice,
+  deliveryMessage,
+  quotaMessage,
+  quotaBlocked,
   sameSource,
   defaultSelection,
   setBranch,
@@ -138,4 +143,114 @@ test("target equivalent links remain on the selected Wikipedia", () => {
     safeEquivalentUrl("https://tg.wikipedia.org/wiki/Test", "fa"),
     null,
   );
+});
+
+test("partial output reports untranslated units instead of announcing full success", () => {
+  const counts = { totalUnits: 80, translatedUnits: 79 };
+  const partial = deliveryMessage({ outputQuality: "partial", counts });
+  assert.match(partial, /ترجمه ناقص است/);
+  assert.match(partial, /1 قطعه به زبان مبدأ/);
+  assert.doesNotMatch(partial, /حالا نوبت/);
+  assert.match(deliveryMessage({ outputQuality: "complete" }), /حالا نوبت/);
+});
+
+test("quota distinguishes a hold from spending and handles the service limit", () => {
+  const view = {
+    limit: 100,
+    available: 30,
+    spent: 50,
+    reserved: 20,
+    serviceAvailable: true,
+    resetsAt: "2026-03-04T00:00:00Z",
+  };
+  assert.match(
+    quotaMessage(view),
+    /۳۰ توکن در دسترس، ۲۰ توکن رزروشده و ۵۰ توکن مصرف/,
+  );
+  assert.equal(quotaBlocked(view), false);
+  assert.equal(quotaBlocked({ ...view, available: 0 }), true);
+  assert.equal(quotaBlocked({ ...view, serviceAvailable: false }), true);
+  assert.equal(quotaBlocked(null), false);
+});
+
+function estimatePanel() {
+  const panel = Object.create(Gadget.prototype);
+  return Object.assign(panel, {
+    token: "test",
+    open: true,
+    wiki: "enwiki",
+    target: "fa",
+    inspectedTarget: "fa",
+    source: {
+      eligible: true,
+      page: { title: "Example", revisionId: 100 },
+      sections: tree,
+    },
+    selection: defaultSelection(tree),
+    preview: null,
+    render() {},
+  });
+}
+
+test("a stale estimate never enables start or overwrites the new balance", async () => {
+  const panel = estimatePanel();
+  const replies = [];
+  panel.api = {
+    request: () => new Promise((resolve) => replies.push(resolve)),
+  };
+  panel.syncEstimate();
+  const previous = panel.preview;
+  const first = panel.fetchEstimate(previous);
+  panel.selection.lead = false;
+  panel.syncEstimate();
+  assert.equal(previous.controller.signal.aborted, true);
+  assert.equal(panel.canStart(), false);
+  const second = panel.fetchEstimate(panel.preview);
+  const response = {
+    targetWiki: "fa",
+    revisionId: 100,
+    estimate: { status: "fits" },
+    quota: { available: 2000, serviceAvailable: true },
+  };
+  replies[1](response);
+  await second;
+  assert.equal(panel.canStart(), true);
+  replies[0]({
+    ...response,
+    quota: { available: 0 },
+    estimate: { status: "blocked" },
+  });
+  await first;
+  assert.equal(panel.quota.available, 2000);
+  assert.equal(panel.canStart(), true);
+  setOwnText(panel.selection, tree[0], false);
+  assert.equal(panel.canStart(), false);
+  panel.clearEstimate();
+});
+
+test("incomplete or blocked estimates cannot start and risks require explicit consent", async () => {
+  const panel = estimatePanel();
+  panel.syncEstimate();
+  assert.equal(panel.canStart(), false);
+  panel.preview.estimate = {
+    status: "blocked",
+    blockedBy: "TOKEN_QUOTA_EXHAUSTED",
+    largestHold: 5100,
+  };
+  assert.equal(panel.canStart(), false);
+  assert.match(estimateAdvice(panel.preview.estimate), /۵٬۱۰۰/);
+  panel.preview.estimate = { status: "risk", shortfall: 200 };
+  let message;
+  panel.win = {
+    confirm: (text) => {
+      message = text;
+      return false;
+    },
+  };
+  await panel.startJob();
+  assert.match(message, /۲۰۰/);
+  assert.equal(panel.canStart(), true);
+  panel.target = "tg";
+  panel.syncEstimate();
+  assert.equal(panel.preview, null);
 });

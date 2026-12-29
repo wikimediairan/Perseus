@@ -134,6 +134,34 @@
     return node;
   }
 
+  function quotaBlocked(quota) {
+    return Boolean(quota && (quota.available === 0 || !quota.serviceAvailable));
+  }
+
+  function quotaMessage(quota) {
+    const number = (value) => value.toLocaleString("fa-IR");
+    const reset = new Date(quota.resetsAt).toLocaleString("fa-IR", {
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    return (
+      "از " +
+      number(quota.limit) +
+      " توکن امروز، " +
+      number(quota.available) +
+      " توکن در دسترس، " +
+      number(quota.reserved) +
+      " توکن رزروشده و " +
+      number(quota.spent) +
+      " توکن مصرف‌شده است. سهمیه در " +
+      reset +
+      " به وقت محلی تازه می‌شود." +
+      (quota.serviceAvailable ? "" : " بودجهٔ سرویس به پایان رسیده است.")
+    );
+  }
+
   function errorText(error) {
     const known = {
       SOURCE_CHANGED:
@@ -143,10 +171,24 @@
       SOURCE_NOT_FOUND: "مقالهٔ مبدأ پیدا نشد.",
       SELECTION_MISMATCH:
         "ساختار مقاله تغییر کرده است. بخش‌ها را دوباره بارگذاری کنید.",
+      NO_TRANSLATABLE_CONTENT: "متن قابل ترجمه‌ای در این انتخاب پیدا نشد.",
+      TOO_MANY_CHUNKS:
+        "تعداد قطعه‌ها بیش از حد مجاز است. بخش‌های کمتری انتخاب کنید.",
+      ESTIMATE_CONFIRMATION_REQUIRED:
+        "شرایط ترجمه تغییر کرده است. برآورد تازه را بررسی کنید.",
       EMPTY_SELECTION: "حداقل یک بخش یا متن ابتدایی را انتخاب کنید.",
       ACTIVE_JOB_EXISTS: "یک ترجمهٔ دیگر برای این حساب در حال انجام است.",
       RESULT_EXISTS:
         "برای این مقاله نتیجه‌ای موجود است. برای جایگزینی آن دوباره تلاش کنید.",
+      TOKEN_QUOTA_EXHAUSTED:
+        "اعتبار آزاد برای رزرو درخواست بعدی کافی نیست. پس از تازه شدن سهمیه دوباره تلاش کنید یا بخش‌های کمتری انتخاب کنید.",
+      SERVICE_BUDGET_EXHAUSTED:
+        "بودجهٔ سرویس برای درخواست بعدی کافی نیست. بعداً دوباره تلاش کنید.",
+      CALL_COST_LIMIT:
+        "هزینهٔ یک درخواست از سقف مجاز بیشتر است. برای ادامه بخش‌های کمتری انتخاب کنید.",
+      QUOTA_UNAVAILABLE: "ثبت اعتبار ممکن نشد. کمی بعد وضعیت را بررسی کنید.",
+      PROVIDER_UNCERTAIN:
+        "مصرف آخرین درخواست مشخص نشد. تکرار خودکار متوقف شد و بابت این درخواست توکنی از شما کم نشد.",
       DAILY_LIMIT: "سقف درخواست روزانهٔ این حساب پر شده است.",
       RATE_LIMITED: "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
       OUTPUT_NOT_READY: "خروجی هنوز آماده نیست یا منقضی شده است.",
@@ -154,6 +196,12 @@
         "ساختار متن ترجمه‌شده معتبر نبود؛ خروجی تحویل داده نشد.",
       OUTPUT_PROTOCOL_LEAK:
         "بازسازی ساختار مقاله ناموفق بود؛ خروجی تحویل داده نشد.",
+      SOURCE_REFERENCE_INVALID:
+        "یکی از ارجاع‌های انتخاب‌شده تعریف معتبری ندارد. منبع را بررسی کنید.",
+      CHUNKS_FAILED: "ترجمهٔ بعضی قسمت‌ها انجام نشد. ترجمه‌های موفق ذخیره شده‌اند.",
+      PARTIAL_GENERATION_FAILED:
+        "بازسازی خروجی ناقص انجام نشد. می‌توانید دوباره آن را درخواست کنید.",
+      PARTIAL_UNAVAILABLE: "امکان تحویل ترجمهٔ ناقص وجود ندارد.",
       JOB_STALE: "اطلاعات بخش‌ها با نسخهٔ فعلی مقاله هماهنگ نیست.",
       AUTH_REQUIRED: "برای ادامه دوباره وارد شوید.",
       INVALID_SESSION: "نشست ورود منقضی شده است. دوباره وارد شوید.",
@@ -172,12 +220,26 @@
     return "درخواست انجام نشد. کمی بعد دوباره تلاش کنید.";
   }
 
+  function deliveryMessage(job) {
+    if (job.outputQuality === "partial") {
+      const remaining = job.counts.totalUnits - job.counts.translatedUnits;
+      return (
+        "ترجمه ناقص است. " +
+        remaining +
+        " قطعه به زبان مبدأ باقی مانده است. پیش از انتشار آن‌ها را ترجمه و کل متن را بازبینی کنید."
+      );
+    }
+    return "حالا نوبت بازبینی و ویراستاری متن توسط انسانه!";
+  }
+
   function stageText(stage) {
     const stages = {
       queued: "در صف",
       parsing: "آماده‌سازی مقاله",
       translating: "ترجمهٔ بخش‌ها",
       generating: "بازسازی ویکی‌متن",
+      finalizing_partial: "آماده‌سازی خروجی با متن مبدأ",
+      partial: "ترجمهٔ ناقص",
       completed: "تکمیل‌شده",
       failed: "ناموفق",
       cancelling: "در حال لغو",
@@ -194,7 +256,7 @@
 
   Api.prototype.request = async function (path, options) {
     options = options || {};
-    const controller = new AbortController();
+    const controller = options.controller || new AbortController();
     const timeout = setTimeout(() => {
       controller.abort();
     }, 30000);
@@ -264,10 +326,12 @@
     this.error = "";
     this.notice = "";
     this.user = null;
+    this.quota = null;
     this.source = null;
     this.inspectedTarget = null;
     this.sourceLoading = false;
     this.sourceRequest = 0;
+    this.preview = null;
     this.target = null;
     this.selection = null;
     this.currentJob = null;
@@ -319,6 +383,7 @@
       this.panel.querySelector(".perseus-close")?.focus();
     } else {
       this.stopPoll();
+      this.clearEstimate();
       this.launcher.focus();
     }
   };
@@ -326,6 +391,7 @@
   Gadget.prototype.clearSession = function () {
     this.token = null;
     this.user = null;
+    this.quota = null;
     this.currentJob = null;
     this.activeJob = null;
     this.source = null;
@@ -337,6 +403,8 @@
     this.outputBlob = null;
     this.outputLoading = false;
     this.sourceRequest += 1;
+    this.clearEstimate();
+    this.sourceLoading = false;
     this.stopPoll();
     try {
       this.win.sessionStorage.removeItem(SESSION_KEY);
@@ -374,6 +442,7 @@
     try {
       const me = await this.api.request("/v1/me");
       this.user = me.user;
+      this.quota = me.quota || null;
       this.activeJob = me.activeJob;
       if (me.activeJob) {
         this.setJob(me.activeJob);
@@ -468,6 +537,7 @@
       ]);
       if (!this.currentJob || this.currentJob.id !== id) return;
       this.currentJob = results[0].job;
+      if (results[0].quota) this.quota = results[0].quota;
       this.activeJob = ACTIVE.has(this.currentJob.status)
         ? this.currentJob
         : null;
@@ -603,8 +673,180 @@
     }
   };
 
+  Gadget.prototype.selectionKey = function () {
+    if (
+      !this.token ||
+      !this.open ||
+      this.loading ||
+      this.sourceLoading ||
+      this.activeJob ||
+      !this.source?.eligible ||
+      !this.target ||
+      this.inspectedTarget !== this.target ||
+      !this.selection ||
+      !hasSelectedContent(this.selection, this.source.sections)
+    )
+      return null;
+    return JSON.stringify({
+      source: {
+        wiki: this.wiki,
+        title: this.source.page.title,
+        revisionId: this.source.page.revisionId,
+      },
+      targetWiki: this.target,
+      selection: this.selection,
+    });
+  };
+
+  Gadget.prototype.clearEstimate = function () {
+    if (!this.preview) return;
+    clearTimeout(this.preview.timer);
+    this.preview.controller.abort();
+    this.preview = null;
+  };
+
+  Gadget.prototype.syncEstimate = function () {
+    const key = this.selectionKey();
+    if (this.preview?.key === key) return;
+    this.clearEstimate();
+    if (!key) return;
+    const state = { key, controller: new AbortController() };
+    this.preview = state;
+    state.timer = setTimeout(() => void this.fetchEstimate(state), 650);
+  };
+
+  Gadget.prototype.fetchEstimate = async function (state) {
+    if (state !== this.preview) return;
+    try {
+      const result = await this.api.request("/v1/estimate", {
+        method: "POST",
+        body: JSON.parse(state.key),
+        controller: state.controller,
+      });
+      if (state !== this.preview) return;
+      if (
+        result.revisionId !== this.source.page.revisionId ||
+        result.targetWiki !== this.target ||
+        !result.quota ||
+        !["fits", "risk", "blocked"].includes(result.estimate?.status)
+      ) {
+        throw new Error("Invalid estimate");
+      }
+      state.estimate = result.estimate;
+      this.quota = result.quota;
+    } catch (error) {
+      if (state !== this.preview) return;
+      state.error = errorText(error);
+      state.reload = ["SOURCE_CHANGED", "SELECTION_MISMATCH"].includes(
+        error.code,
+      );
+    }
+    this.render();
+  };
+
+  function estimateAdvice(estimate) {
+    if (estimate.blockedBy === "TOKEN_QUOTA_EXHAUSTED") {
+      return (
+        "رزرو بزرگ‌ترین قطعه به " +
+        estimate.largestHold.toLocaleString("fa-IR") +
+        " توکن آزاد نیاز دارد. بخش‌های کمتری انتخاب کنید یا منتظر تمدید سهمیه بمانید."
+      );
+    }
+    if (estimate.blockedBy) return errorText({ code: estimate.blockedBy });
+    const warnings = [];
+    if (estimate.shortfall)
+      warnings.push(
+        "برای ادامه تا آخرین قطعه، احتمالاً " +
+          estimate.shortfall.toLocaleString("fa-IR") +
+          " توکن اعتبار آزاد دیگر لازم است.",
+      );
+    if (estimate.serviceRisk)
+      warnings.push("ممکن است بودجهٔ سرویس پیش از پایان ترجمه تمام شود.");
+    if (estimate.outputLimited)
+      warnings.push("ممکن است پاسخ مدل به سقف طول خروجی برسد.");
+    return warnings.join(" ") || "طبق برآورد، سهمیه برای این انتخاب کافی است.";
+  }
+
+  Gadget.prototype.renderEstimate = function () {
+    const state = this.preview;
+    const panel = make("div", "perseus-estimate");
+    panel.setAttribute("role", "status");
+    if (state.error) {
+      panel.append(make("p", "perseus-error", state.error));
+    } else if (!state.estimate) {
+      panel.append(make("p", "perseus-muted", "در حال برآورد مصرف و هزینه…"));
+      return panel;
+    } else {
+      const e = state.estimate;
+      const number = (value) => value.toLocaleString("fa-IR");
+      const cost = (e.estimatedCostMicros / 1000000).toLocaleString("fa-IR", {
+        maximumFractionDigits: 6,
+      });
+      panel.append(
+        make("strong", "", "برآورد ترجمهٔ " + number(e.chunks) + " قطعه"),
+      );
+      const list = make("dl");
+      for (const [label, value] of [
+        ["مصرف تقریبی", number(e.totalTokens) + " توکن"],
+        ["هزینهٔ تخمینی سرویس", cost + " دلار"],
+        ["اعتبار آزاد فعلی", number(this.quota.available) + " توکن"],
+        ["اعتبار آزاد موردنیاز", number(e.requiredTokens) + " توکن"],
+        ["ماندهٔ احتمالی پس از ترجمه", number(e.remainingTokens) + " توکن"],
+      ]) {
+        list.append(make("dt", "", label), make("dd", "", value));
+      }
+      panel.append(
+        list,
+        make(
+          "p",
+          "perseus-muted",
+          number(e.inputTokens) +
+            " توکن ورودی و " +
+            number(e.outputTokens) +
+            " توکن خروجی با سقف نرخ سرویس، بدون تکرار. اعتبار موردنیاز شامل رزرو موقت هر قطعه است.",
+        ),
+      );
+      panel.append(
+        make(
+          "p",
+          e.status === "fits"
+            ? "perseus-success"
+            : e.status === "risk"
+              ? "perseus-note"
+              : "perseus-error",
+          estimateAdvice(e),
+        ),
+      );
+    }
+    panel.append(
+      button(
+        state.reload ? "تازه‌سازی مقاله" : "برآورد دوباره",
+        () => {
+          this.clearEstimate();
+          this.error = "";
+          if (state.reload) void this.inspectSource(this.target);
+          else this.render();
+        },
+        "perseus-link-button",
+        "estimate",
+        this.busy,
+      ),
+    );
+    return panel;
+  };
+
   Gadget.prototype.startJob = async function () {
     if (!this.canStart()) return;
+    const { key, estimate } = this.preview;
+    const acceptQuotaRisk = estimate.status === "risk";
+    if (
+      acceptQuotaRisk &&
+      !this.win.confirm(
+        estimateAdvice(estimate) +
+          "\nممکن است ترجمه نیمه‌کاره بماند و بابت قسمت‌های ذخیره‌شده توکن مصرف شود. ادامه می‌دهید؟",
+      )
+    )
+      return;
     this.busy = true;
     this.error = "";
     this.render();
@@ -635,22 +877,14 @@
         return;
       const result = await this.api.request("/v1/jobs", {
         method: "POST",
-        body: {
-          source: {
-            wiki: this.wiki,
-            title: this.source.page.title,
-            revisionId: this.source.page.revisionId,
-          },
-          targetWiki: this.target,
-          selection: this.selection,
-          replaceExisting: replace,
-        },
+        body: { ...JSON.parse(key), replaceExisting: replace, acceptQuotaRisk },
       });
       this.setJob(result.job);
       this.activeJob = result.job;
       this.notice = "ترجمه آغاز شد. بستن صفحه، کار سرور را متوقف نمی‌کند.";
       this.schedulePoll();
     } catch (error) {
+      this.clearEstimate();
       this.requestError(error);
     } finally {
       this.busy = false;
@@ -660,21 +894,24 @@
 
   Gadget.prototype.canStart = function () {
     return Boolean(
-      this.token &&
-        !this.busy &&
-        !this.sourceLoading &&
-        !this.activeJob &&
-        this.source &&
-        this.source.eligible &&
-        this.target &&
-        this.inspectedTarget === this.target &&
-        this.selection &&
-        hasSelectedContent(this.selection, this.source.sections),
+      !this.busy &&
+        !quotaBlocked(this.quota) &&
+        this.preview &&
+        this.preview.key === this.selectionKey() &&
+        ["fits", "risk"].includes(this.preview.estimate?.status),
     );
   };
 
   Gadget.prototype.jobAction = async function (action) {
     if (!this.currentJob || this.busy) return;
+    if (
+      action === "finalize" &&
+      (!this.currentJob.canFinalizePartial ||
+        !this.win.confirm(
+          "قسمت‌های ترجمه‌نشده به زبان مبدأ باقی می‌مانند. با دریافت این خروجی، ترجمه پایان می‌یابد و دیگر نمی‌توانید همان عملیات را ادامه دهید. ادامه می‌دهید؟",
+        ))
+    )
+      return;
     this.busy = true;
     this.error = "";
     this.render();
@@ -686,7 +923,11 @@
       this.currentJob = result.job;
       if (ACTIVE.has(result.job.status)) this.activeJob = result.job;
       this.notice =
-        action === "cancel" ? "درخواست لغو ثبت شد." : "تلاش دوباره آغاز شد.";
+        action === "cancel"
+          ? "درخواست لغو ثبت شد."
+          : action === "finalize"
+            ? "بازسازی خروجی بدون درخواست جدید از مدل آغاز شد."
+            : "تلاش دوباره آغاز شد.";
       this.schedulePoll();
     } catch (error) {
       this.requestError(error);
@@ -755,6 +996,8 @@
 
   Gadget.prototype.render = function () {
     if (!this.panel || !this.open) return;
+    this.syncEstimate();
+    const scrollTop = this.panel.querySelector(".perseus-body")?.scrollTop || 0;
     const active = document.activeElement;
     const focusKey =
       this.panel.contains(active) && active.dataset && active.dataset.focus;
@@ -795,6 +1038,20 @@
         ),
       );
       body.append(account);
+      if (this.quota) {
+        body.append(make("p", "perseus-muted", quotaMessage(this.quota)));
+        if (quotaBlocked(this.quota)) {
+          body.append(
+            button(
+              "بررسی دوبارهٔ سهمیه",
+              () => void this.refresh(),
+              "perseus-link-button",
+              "quota",
+              this.busy || this.loading,
+            ),
+          );
+        }
+      }
       if (this.loading)
         body.append(make("p", "perseus-muted", "در حال دریافت وضعیت…"));
       if (this.currentJob) body.append(this.renderJob());
@@ -813,6 +1070,7 @@
       body.append(this.renderSource());
     }
     this.panel.replaceChildren(header, body);
+    body.scrollTop = scrollTop;
     if (focusKey) {
       const candidate = Array.from(
         this.panel.querySelectorAll("[data-focus]"),
@@ -882,15 +1140,15 @@
     progress.value = Math.max(0, Math.min(100, Number(job.progress) || 0));
     progress.setAttribute("aria-label", "پیشرفت ترجمه");
     box.append(progress);
-    if (job.counts && job.counts.totalChunks) {
+    if (job.counts?.totalUnits) {
       box.append(
         make(
           "p",
           "perseus-muted",
-          job.counts.completedChunks +
+          job.counts.translatedUnits +
             " از " +
-            job.counts.totalChunks +
-            " بخش پردازش شد.",
+            job.counts.totalUnits +
+            " قطعهٔ متن ترجمه شد.",
         ),
       );
     }
@@ -920,19 +1178,41 @@
     } else if (job.status === "failed") {
       actions.append(
         button(
-          "تلاش دوباره",
+          job.canFinalizePartial
+            ? "تلاش دوباره برای قسمت‌های باقی‌مانده"
+            : "تلاش دوباره",
           () => void this.jobAction("retry"),
           "perseus-primary",
           "retry",
-          this.busy,
+          this.busy ||
+            (quotaBlocked(this.quota) &&
+              job.counts.translatedUnits < job.counts.totalUnits),
         ),
       );
+      if (job.canFinalizePartial) {
+        box.append(
+          make(
+            "p",
+            "perseus-note",
+            "تلاش دوباره ممکن است توکن مصرف کند. می‌توانید بدون مصرف توکن بیشتر، قسمت‌های ترجمه‌نشده را به زبان مبدأ نگه دارید.",
+          ),
+        );
+        actions.append(
+          button(
+            "پایان با حفظ متن مبدأ",
+            () => void this.jobAction("finalize"),
+            "perseus-button",
+            "finalize",
+            this.busy,
+          ),
+        );
+      }
     } else if (job.status === "completed" && job.outputAvailable) {
       box.append(
         make(
           "p",
-          "perseus-success",
-          "حالا نوبت بازبینی و ویراستاری متن توسط انسانه!",
+          job.outputQuality === "partial" ? "perseus-note" : "perseus-success",
+          deliveryMessage(job),
         ),
       );
       box.append(
@@ -1119,6 +1399,7 @@
       tree.append(this.renderSection(section));
     });
     box.append(tree);
+    if (this.preview) box.append(this.renderEstimate());
     if (!hasSelectedContent(this.selection, this.source.sections)) {
       box.append(make("p", "perseus-note", "حداقل یک متن را انتخاب کنید."));
     }
@@ -1126,7 +1407,7 @@
       make(
         "p",
         "perseus-muted",
-        "متن انتخاب‌شده برای پردازش به backend و سرویس هوش مصنوعی فرستاده می‌شود. خروجی را پیش از استفاده بازبینی کنید.",
+        "برآورد رایگان است. با شروع ترجمه، متن انتخابی به سرویس هوش مصنوعی ارسال می‌شود. فقط توکن‌های ترجمهٔ معتبر و ذخیره‌شده از سهمیه کم می‌شوند. اصلاح خودکار رایگان است.",
       ),
     );
     box.append(
@@ -1191,6 +1472,11 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       sourceWikiFromHost: sourceWikiFromHost,
+      Gadget,
+      estimateAdvice,
+      deliveryMessage,
+      quotaMessage,
+      quotaBlocked,
       sameSource: sameSource,
       defaultSelection: defaultSelection,
       setBranch: setBranch,

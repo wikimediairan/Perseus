@@ -99,6 +99,28 @@
   background: var(--perseus-surface);
 }
 
+#perseus-gadget-root .perseus-estimate {
+  margin-block: 14px;
+  padding: 12px;
+  background: var(--perseus-soft);
+  border: 1px solid var(--perseus-border);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+#perseus-gadget-root .perseus-estimate dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 10px;
+  margin: 10px 0;
+}
+
+#perseus-gadget-root .perseus-estimate dd {
+  margin: 0;
+  text-align: end;
+  font-weight: 600;
+}
+
 #perseus-gadget-root .perseus-account {
   display: flex;
   align-items: center;
