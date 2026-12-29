@@ -12,6 +12,9 @@ export interface ChatCompletionParams {
   limits?: TranslationRequest["limits"];
   signal?: AbortSignal;
   timeoutMs?: number;
+  omitSystemMessage?: boolean;
+  temperature?: number;
+  omitReasoning?: boolean;
 }
 
 export interface ChatCompletionResult {
@@ -93,18 +96,23 @@ export async function chatCompletion(
   let response: Response;
   let body: ChatCompletionResponse;
   try {
+    const messages =
+      params.omitSystemMessage && !params.systemPrompt
+        ? [{ role: "user", content: params.userMessage }]
+        : [
+            { role: "system", content: params.systemPrompt },
+            { role: "user", content: params.userMessage },
+          ];
     response = await fetch(params.url, {
       method: "POST",
       headers,
       body: JSON.stringify({
         model: params.model,
-        messages: [
-          { role: "system", content: params.systemPrompt },
-          { role: "user", content: params.userMessage },
-        ],
-        temperature: 0.3,
+        messages,
+        temperature: params.temperature ?? 0.3,
         ...(params.providerLabel === "OpenRouter" &&
-          params.limits && {
+          params.limits &&
+          !params.omitReasoning && {
             reasoning: { enabled: false },
           }),
         ...(params.limits && {

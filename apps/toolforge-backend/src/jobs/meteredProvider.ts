@@ -6,6 +6,7 @@ import {
 import type { AppConfig } from "../config.js";
 import {
   defaults,
+  effectiveQuotaPolicy,
   estimate,
   type Ledger,
   type Outcome,
@@ -29,7 +30,7 @@ export function meterChunk(
   config: AppConfig,
   scope: Pick<Reservation, "userId" | "jobId" | "claimOwner" | "chunkId">,
 ) {
-  const policy = config.quota ?? defaults;
+  const policy = effectiveQuotaPolicy(config.quota ?? defaults, config.model);
   let pending: { call: Reservation; outcome: Outcome } | undefined;
   async function finish(saved: boolean, complete = false) {
     if (!pending) return;

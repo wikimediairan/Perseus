@@ -1,4 +1,8 @@
-import { type Chunk, computeChunkFingerprint } from "@perseus/core";
+import {
+  type Chunk,
+  computeChunkFingerprint,
+  getModelProfile,
+} from "@perseus/core";
 import type { AppConfig } from "../config.js";
 import type { Store } from "../db/store.js";
 import type {
@@ -387,7 +391,15 @@ export async function processJob(
         });
         let saved = false;
         // All model calls share one budget across transport and format retries.
-        let requestsLeft = maxAttempts;
+        // Plain-text single-segment models issue one request per remaining unit.
+        const remainingUnits = Math.max(
+          0,
+          chunk.units.length - (resume?.units.length ?? 0),
+        );
+        let requestsLeft = getModelProfile(config.model)
+          ?.plainTextSegmentProtocol
+          ? remainingUnits + config.chunkRetries
+          : maxAttempts;
 
         for (let attempt = 1; attempt <= maxAttempts; attempt++) {
           if (keeper.lost) return;

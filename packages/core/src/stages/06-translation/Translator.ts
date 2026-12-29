@@ -18,6 +18,10 @@ import type {
   TranslationUsage,
 } from "./LLMProvider.js";
 import {
+  buildPlainSegmentUserMessage,
+  getModelProfile,
+} from "./modelProfile.js";
+import {
   buildIndividualSegmentPrompt,
   type PromptManager,
 } from "./PromptManager.js";
@@ -88,6 +92,7 @@ export class LLMTranslator implements Translator {
     private readonly targetWiki: TargetWikiDefinition,
     private readonly logger: Logger,
     private readonly userPrompt?: string,
+    private readonly model?: string,
   ) {}
 
   async translateChunk(
@@ -155,6 +160,53 @@ export class LLMTranslator implements Translator {
         }
         accepted.set(saved.nodeId, saved);
       }
+    }
+
+    const profile = getModelProfile(this.model);
+    if (
+      profile &&
+      !profile.supportedTargetWikis.includes(this.targetWiki.code)
+    ) {
+      throw new PerseusError(
+        "ConfigurationError",
+        `Model "${profile.id}" does not document support for target language "${this.targetWiki.code}" (${this.targetWiki.languageName}).`,
+        { stage: "translation" },
+      );
+    }
+
+    if (profile?.plainTextSegmentProtocol) {
+      if (this.userPrompt?.trim()) {
+        this.logger.warn(
+          `Custom user prompt is ignored for specialized translation model "${profile.id}".`,
+        );
+      }
+      for (const unit of chunk.units) {
+        if (accepted.has(unit.nodeId)) continue;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const raw = await request(
+            attempt === 0 ? "segment" : "repair",
+            "",
+            buildPlainSegmentUserMessage(this.targetWiki, unit.sourceText, {
+              emphasize: attempt > 0,
+            }),
+          );
+          const translatedText = raw.trim();
+          if (!problem(unit.sourceText, translatedText)) {
+            accepted.set(unit.nodeId, { ...unit, translatedText });
+          }
+          if (accepted.size < chunk.units.length)
+            await checkpoint?.(snapshot());
+          if (accepted.has(unit.nodeId)) break;
+        }
+      }
+      if (accepted.size !== chunk.units.length) {
+        throw new PerseusError(
+          "TranslationError",
+          "Some segments failed structural validation.",
+          { stage: "translation", context: { retryable: false } },
+        );
+      }
+      return snapshot();
     }
 
     const continuing = accepted.size > 0;

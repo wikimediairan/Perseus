@@ -15,11 +15,11 @@ export interface NineRouterProviderConfig {
 }
 
 export const WIKIMEDIA_MODELS = [
-  "deepseek/deepseek-v4-pro",
-  "openai/gpt-5-mini",
-  "openai/gpt-5.4-mini",
-  "z-ai/glm-5.2",
-  "google/gemini-3.5-flash-lite",
+  "google/gemma-4-31b-it",
+  "google/gemini-3.1-flash-lite",
+  "deepseek/deepseek-v4.1-flash",
+  "mistralai/mistral-large-4-0",
+  "tencent/hy-mt2-30b-a3b",
 ] as const;
 
 export type WikimediaModel = (typeof WIKIMEDIA_MODELS)[number];
@@ -35,7 +35,7 @@ export type LLMProviderConfig =
   | NineRouterProviderConfig
   | WikimediaProviderConfig;
 
-export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.5-flash-lite";
+export const DEFAULT_OPENROUTER_MODEL = "tencent/hy-mt2-30b-a3b";
 
 export const DEFAULT_NINEROUTER_BASE_URL = "http://localhost:20128";
 

@@ -1,13 +1,17 @@
 import {
   buildChunkRequest,
+  buildPlainSegmentRequest,
   type Chunk,
   DefaultPromptManager,
+  getModelProfile,
   getTargetWiki,
+  type TranslationRequest,
 } from "@perseus/core";
 import type { TargetWikiCode } from "../domain/types.js";
 import {
   type BudgetSnapshot,
   costMicros,
+  effectiveQuotaPolicy,
   type QuotaPolicy,
   requestBudget,
 } from "../quota.js";
@@ -36,9 +40,12 @@ export function estimateTranslation(
   target: TargetWikiCode,
   policy: QuotaPolicy,
   snapshot: BudgetSnapshot,
+  model?: string,
 ) {
   const wiki = getTargetWiki(target);
   const prompts = new DefaultPromptManager();
+  const profile = getModelProfile(model);
+  const effectivePolicy = effectiveQuotaPolicy(policy, model);
   let inputTokens = 0,
     outputTokens = 0,
     estimatedCostMicros = 0,
@@ -48,9 +55,12 @@ export function estimateTranslation(
     requiredTokens = 0,
     requiredMicros = 0;
   let outputLimited = false;
-  for (const chunk of chunks) {
-    const request = buildChunkRequest(chunk, wiki, prompts);
-    const hold = requestBudget(request, policy);
+
+  const accountRequest = (
+    request: TranslationRequest,
+    predictionText: string,
+  ) => {
+    const hold = requestBudget(request, effectivePolicy);
     // Previous calls have settled by the time the next one is reserved.
     requiredTokens = Math.max(
       requiredTokens,
@@ -63,13 +73,33 @@ export function estimateTranslation(
     largestHold = Math.max(largestHold, hold.tokens);
     largestCost = Math.max(largestCost, hold.micros);
     const input =
-      16 + textTokens(request.systemPrompt) + textTokens(request.sourceText);
-    const predicted = textTokens(request.sourceText, true);
+      (request.systemPrompt ? 16 + textTokens(request.systemPrompt) : 8) +
+      textTokens(request.sourceText);
+    const predicted = textTokens(predictionText, true);
     const output = Math.min(predicted, hold.outputLimit);
-    if (predicted > hold.outputLimit) outputLimited = true;
+    if (
+      predicted > hold.outputLimit ||
+      (profile && input + hold.outputLimit > profile.contextWindowTokens)
+    ) {
+      outputLimited = true;
+    }
     inputTokens += input;
     outputTokens += output;
-    estimatedCostMicros += costMicros(input, output, policy);
+    estimatedCostMicros += costMicros(input, output, effectivePolicy);
+  };
+
+  for (const chunk of chunks) {
+    if (profile?.plainTextSegmentProtocol) {
+      for (const unit of chunk.units) {
+        accountRequest(
+          buildPlainSegmentRequest(unit.sourceText, wiki),
+          unit.sourceText,
+        );
+      }
+    } else {
+      const request = buildChunkRequest(chunk, wiki, prompts);
+      accountRequest(request, request.sourceText);
+    }
     units += chunk.units.length;
   }
 
@@ -77,7 +107,7 @@ export function estimateTranslation(
   const serviceFits = (tokens: number, micros: number) =>
     tokens <= snapshot.providerTokens && micros <= snapshot.serviceMicros;
   const blockedBy =
-    largestCost > policy.maxCostMicros
+    largestCost > effectivePolicy.maxCostMicros
       ? "CALL_COST_LIMIT"
       : largestHold > available
         ? "TOKEN_QUOTA_EXHAUSTED"

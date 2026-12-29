@@ -45,6 +45,7 @@ export function createCliPipeline(
     targetWiki,
     translationLogger,
     config.prompt.userPrompt,
+    config.activeProvider.model,
   );
 
   return new Pipeline({

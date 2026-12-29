@@ -4,6 +4,7 @@ import {
   createProvider,
   DefaultPromptManager,
   DomMerger,
+  getModelProfile,
   getTargetWiki,
   type IntermediateRepresentation,
   isWikimediaProvider,
@@ -104,7 +105,10 @@ export async function planSelectedArticle(
   };
 }
 
-export function assertModelAllowed(config: AppConfig) {
+export function assertModelAllowed(
+  config: AppConfig,
+  targetWiki?: TargetWikiCode,
+) {
   if (!(WIKIMEDIA_MODELS as readonly string[]).includes(config.model)) {
     throw new ApiError(
       500,
@@ -112,13 +116,23 @@ export function assertModelAllowed(config: AppConfig) {
       `The configured model "${config.model}" is not in the Perseus allow-list.`,
     );
   }
+  if (targetWiki) {
+    const profile = getModelProfile(config.model);
+    if (profile && !profile.supportedTargetWikis.includes(targetWiki)) {
+      throw new ApiError(
+        422,
+        "MODEL_NOT_ALLOWED",
+        `The configured model "${config.model}" does not document support for target wiki "${targetWiki}".`,
+      );
+    }
+  }
 }
 export function createTranslator(
   config: AppConfig,
   targetWiki: TargetWikiCode,
   logger: Logger,
 ): LLMTranslator {
-  assertModelAllowed(config);
+  assertModelAllowed(config, targetWiki);
   const provider = createProvider({
     kind: "openrouter",
     model: config.model,
@@ -138,6 +152,8 @@ export function createTranslator(
     new DefaultPromptManager(),
     getTargetWiki(targetWiki),
     logger,
+    undefined,
+    config.model,
   );
 }
 

@@ -42,6 +42,7 @@ export function createPipeline(
         targetWiki,
         translationLogger,
         config.prompt.userPrompt,
+        config.activeProvider.model,
       );
 
   return new Pipeline({

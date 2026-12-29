@@ -1,5 +1,5 @@
 import type { LLMProviderConfig, WikimediaModel } from "@perseus/core";
-import { WIKIMEDIA_MODELS } from "@perseus/core";
+import { DEFAULT_OPENROUTER_MODEL, WIKIMEDIA_MODELS } from "@perseus/core";
 import type { TFunction } from "i18next";
 
 export const getProviderLabels = (
@@ -25,15 +25,15 @@ export const PROVIDERS_WITH_USER_PROMPT = new Set<LLMProviderConfig["kind"]>([
 ]);
 
 export const WIKIMEDIA_MODEL_LABELS: Record<WikimediaModel, string> = {
-  "deepseek/deepseek-v4-pro": "DeepSeek V4 Pro",
-  "openai/gpt-5-mini": "GPT 5 Mini",
-  "openai/gpt-5.4-mini": "GPT 5.4 Mini",
-  "z-ai/glm-5.2": "GLM 5.2",
-  "google/gemini-3.5-flash-lite": "Gemini 3.5 Flash Lite",
+  "google/gemma-4-31b-it": "Gemma 4 31B IT",
+  "google/gemini-3.1-flash-lite": "Gemini 3.1 Flash Lite",
+  "deepseek/deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+  "mistralai/mistral-large-4-0": "Mistral Large 4",
+  "tencent/hy-mt2-30b-a3b": "Tencent Hy-MT2 30B A3B",
 };
 
 export const MODEL_PLACEHOLDER: Record<LLMProviderConfig["kind"], string> = {
-  openrouter: "anthropic/claude-3.5-sonnet",
+  openrouter: DEFAULT_OPENROUTER_MODEL,
   "9router": "",
   wikimedia: WIKIMEDIA_MODELS[1],
 };

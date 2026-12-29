@@ -144,6 +144,14 @@ export type {
   TranslationResponse as TranslationResult,
   TranslationUsage,
 } from "./stages/06-translation/LLMProvider.js";
+export type { OpenRouterModelProfile } from "./stages/06-translation/modelProfile.js";
+export {
+  buildPlainSegmentRequest,
+  buildPlainSegmentUserMessage,
+  getModelProfile,
+  HY_MT2_MODEL,
+  MODEL_PROFILES,
+} from "./stages/06-translation/modelProfile.js";
 export type { PromptManager } from "./stages/06-translation/PromptManager.js";
 export { DefaultPromptManager } from "./stages/06-translation/PromptManager.js";
 export { createProvider } from "./stages/06-translation/ProviderFactory.js";

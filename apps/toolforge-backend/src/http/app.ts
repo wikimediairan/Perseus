@@ -430,7 +430,7 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
     cache?: PreviewHtmlCache,
   ) {
     const wiki = assertSourceWiki(body.source.wiki);
-    assertModelAllowed(config);
+    assertModelAllowed(config, body.targetWiki);
     const loaded = await loadSource(
       config,
       wiki,
@@ -494,6 +494,7 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
       body.targetWiki,
       policy,
       snapshot,
+      config.model,
     );
     return {
       loaded,

@@ -1,7 +1,8 @@
-import type {
-  RequestDispatcher,
-  TranslationRequest,
-  TranslationUsage,
+import {
+  getModelProfile,
+  type RequestDispatcher,
+  type TranslationRequest,
+  type TranslationUsage,
 } from "@perseus/core";
 import { ApiError } from "./util/errors.js";
 
@@ -32,6 +33,18 @@ export const defaults = {
 };
 export type QuotaPolicy = typeof defaults;
 export type CallKind = Parameters<RequestDispatcher>[0];
+
+export function effectiveQuotaPolicy(
+  policy: QuotaPolicy,
+  model?: string,
+): QuotaPolicy {
+  const profile = getModelProfile(model);
+  if (!profile) return policy;
+  return {
+    ...policy,
+    maxOutputTokens: Math.min(policy.maxOutputTokens, profile.maxOutputTokens),
+  };
+}
 
 export interface Reservation {
   id: string;

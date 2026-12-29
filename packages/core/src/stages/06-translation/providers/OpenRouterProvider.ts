@@ -5,6 +5,7 @@ import type {
   TranslationRequest,
   TranslationResponse,
 } from "../LLMProvider.js";
+import { getModelProfile } from "../modelProfile.js";
 
 export interface OpenRouterProviderConfig {
   apiKey?: string;
@@ -39,9 +40,21 @@ export class OpenRouterProvider implements TextProviderType {
       );
     }
 
+    const profile = getModelProfile(this.config.model);
+    const limits =
+      request.limits && profile
+        ? {
+            ...request.limits,
+            maxTokens: Math.min(
+              request.limits.maxTokens,
+              profile.maxOutputTokens,
+            ),
+          }
+        : request.limits;
+
     const { content, ...meta } = await chatCompletion({
       url: OPENROUTER_URL,
-      limits: request.limits,
+      limits,
       apiKey: this.config.apiKey,
       model: this.config.model,
       systemPrompt: request.systemPrompt,
@@ -50,6 +63,9 @@ export class OpenRouterProvider implements TextProviderType {
       timeoutMs: request.timeoutMs,
       providerLabel: "OpenRouter",
       extraHeaders: { "X-Title": "Perseus" },
+      omitSystemMessage: profile?.omitSystemMessage,
+      temperature: profile?.temperature,
+      omitReasoning: profile ? !profile.supportsReasoningParam : false,
     });
 
     return {

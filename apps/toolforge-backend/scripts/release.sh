@@ -82,7 +82,14 @@ touch prepared
 INSTALL
   toolforge webservice node22 shell /bin/sh "$stage/prepare.sh" </dev/null 2>&1 |
     grep -E '"event":"(skipped|applied|failed)"|^added [0-9]+ packages|^npm error code [A-Z0-9_]+$|^OpenRouter model, access or routing constraints failed preflight$' || true
-  [[ -f "$stage/prepared" ]] || { echo "Node 22 setup or migration failed" >&2; return 1; }
+  # With log streaming fallback the CLI can return before the pod finishes.
+  # Only the success marker written after all checks permits activation.
+  for attempt in {1..30}; do
+    if [[ -f "$stage/prepared" ]]; then return 0; fi
+    sleep 2
+  done
+  echo "Node 22 setup or migration failed or timed out" >&2
+  return 1
 }
 
 if [[ "$mode" == --rollback ]]; then

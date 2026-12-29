@@ -24,7 +24,7 @@ const config: AppConfig = {
     scope: "",
   },
   openRouterApiKey: "test-key",
-  model: "google/gemini-3.5-flash-lite",
+  model: "deepseek/deepseek-v4-pro",
   userAgent: "Perseus Test/0.1",
   jobRetentionHours: 24,
   jobMetadataRetentionDays: 30,
