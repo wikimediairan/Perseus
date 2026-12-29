@@ -43,7 +43,7 @@ const program = new Command();
 program
   .name("perseus-cli")
   .description(
-    "Translate a Wikipedia article via OpenRouter, producing a Wikitext .txt and a Perseus Desktop-compatible Translation Session .json.",
+    "Translate a Wikipedia article via OpenRouter and save wikitext and a JSON session.",
   )
   .version("0.1.0");
 
@@ -61,7 +61,7 @@ program
   )
   .option(
     "--output <dir>",
-    "Output directory for the .txt and .session.json files",
+    "Output directory for the .wiki and JSON session files",
     "./output",
   )
   .option("--target-wiki <code>", "Target wiki code (fa or tg)", "fa")
@@ -105,10 +105,7 @@ program
   .description(
     "Resume translation from a previously saved Translation Session file.",
   )
-  .argument(
-    "<session-file>",
-    "Path to a .session.json file produced by this CLI (or Perseus Desktop)",
-  )
+  .argument("<session-file>", "Path to a JSON session saved by the CLI")
   .option(
     "--model <model>",
     "OpenRouter model to use",
@@ -116,7 +113,7 @@ program
   )
   .option(
     "--output <dir>",
-    "Output directory for the .txt and .session.json files",
+    "Output directory for the .wiki and JSON session files",
     "./output",
   )
   .action(
