@@ -5,6 +5,7 @@ import {
   DomMerger,
   getTargetWiki,
   HeuristicReferenceAttentionClassifier,
+  isWikimediaProvider,
   LLMTranslator,
   Pipeline,
   SizeBoundedChunker,
@@ -28,6 +29,9 @@ export function createCliPipeline(
   retryOptions?: RetryOptions,
 ): Pipeline {
   const baseProvider = createProvider(config.activeProvider);
+  if (isWikimediaProvider(baseProvider)) {
+    throw new Error("The CLI requires a text translation provider.");
+  }
   const provider = new RetryingProvider(
     new SanitizingProvider(baseProvider),
     retryOptions,

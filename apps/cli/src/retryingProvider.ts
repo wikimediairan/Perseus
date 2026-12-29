@@ -58,7 +58,9 @@ export class RetryingProvider implements TextProviderType {
         lastError = error;
 
         const isRetryable =
-          error instanceof PerseusError && error.category === "ProviderError";
+          error instanceof PerseusError &&
+          error.category === "ProviderError" &&
+          error.context?.retryable !== false;
 
         if (!isRetryable || attempt === maxAttempts) {
           throw error;

@@ -185,3 +185,4 @@ export {
 } from "./translation-sessions/index.js";
 export type { WikimediaQuota } from "./wikimedia-provider/quota.js";
 export { fetchWikimediaQuota } from "./wikimedia-provider/quota.js";
+export { isWikimediaProvider } from "./wikimedia-provider/WikimediaProvider.js";
