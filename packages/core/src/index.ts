@@ -135,6 +135,7 @@ export {
   parseChunkTranslation,
   renderChunkForTranslation,
   renderTranslatedChunkForEditing,
+  segmentProblem,
 } from "./stages/05-chunking/segmentProtocol.js";
 export type {
   LLMProvider,
@@ -146,8 +147,14 @@ export type {
 export type { PromptManager } from "./stages/06-translation/PromptManager.js";
 export { DefaultPromptManager } from "./stages/06-translation/PromptManager.js";
 export { createProvider } from "./stages/06-translation/ProviderFactory.js";
-export type { Translator } from "./stages/06-translation/Translator.js";
-export { LLMTranslator } from "./stages/06-translation/Translator.js";
+export type {
+  RequestDispatcher,
+  Translator,
+} from "./stages/06-translation/Translator.js";
+export {
+  buildChunkRequest,
+  LLMTranslator,
+} from "./stages/06-translation/Translator.js";
 export type { Merger } from "./stages/07-merge/Merger.js";
 export { DomMerger } from "./stages/07-merge/Merger.js";
 export type {

@@ -71,115 +71,69 @@ const SEGMENT_PATTERN =
 
 function parseSegmentedText(responseText: string): Map<number, string> {
   const result = new Map<number, string>();
-
   for (const match of responseText.matchAll(SEGMENT_PATTERN)) {
     const n = Number(match[1]);
     const text = match[2].trim();
-    if (text) {
-      result.set(n, text);
-    }
+    // A conflicting duplicate is ambiguous, even if the last copy looks valid.
+    result.set(n, result.has(n) && result.get(n) !== text ? "" : text);
   }
-
   return result;
 }
 
-function tokenSignatures(text: string): Set<string> {
-  const signatures = new Set<string>();
-  const pattern = /\u27EA(\*|\/)?(\d+)\u27EB/g;
-  for (const match of text.matchAll(pattern)) {
-    const shape =
-      match[1] === "*" ? "solo" : match[1] === "/" ? "close" : "open";
-    signatures.add(`${shape}:${match[2]}`);
+const TOKEN = /⟪(\*|\/)?(\d+)⟫/g;
+
+export function segmentProblem(source: string, text: string): string | null {
+  if (!text.trim()) return "The segment is missing, empty or ambiguous.";
+  if (/\[\[\s*(?:PERSEUS|SEGMENT)\b/i.test(text))
+    return "Remove protocol markers.";
+  if (/[⟪⟫]/.test(text.replace(TOKEN, "")))
+    return "Malformed protected marker.";
+  const required = new Map<string, number>();
+  for (const [token] of source.matchAll(TOKEN)) {
+    required.set(token, (required.get(token) ?? 0) + 1);
   }
-  return signatures;
-}
-
-function markersMatch(sourceText: string, translatedText: string): boolean {
-  const source = tokenSignatures(sourceText);
-  const translated = tokenSignatures(translatedText);
-
-  if (source.size !== translated.size) return false;
-  for (const sig of source) {
-    if (!translated.has(sig)) return false;
+  const stack: string[] = [];
+  for (const [token, kind, id] of text.matchAll(TOKEN)) {
+    const left = required.get(token);
+    if (!left) return `Unexpected or repeated protected marker ${token}.`;
+    required.set(token, left - 1);
+    if (kind === "*") continue;
+    if (kind === "/") {
+      if (!stack.length)
+        return `Invalid open/close order for protected marker ${token}.`;
+      if (stack.pop() !== id)
+        return `Fix crossed protected markers at ${token}.`;
+    } else stack.push(id);
   }
-
-  const countOf = (text: string, sig: string): number => {
-    const [shape, id] = sig.split(":");
-    const token =
-      shape === "solo"
-        ? `\u27EA*${id}\u27EB`
-        : shape === "close"
-          ? `\u27EA/${id}\u27EB`
-          : `\u27EA${id}\u27EB`;
-    return text.split(token).length - 1;
-  };
-  for (const sig of source) {
-    if (countOf(sourceText, sig) !== countOf(translatedText, sig)) return false;
+  for (const [token, left] of required) {
+    if (left) return `Missing protected marker ${token}.`;
   }
-
-  const ids = new Set(
-    [...source]
-      .filter((sig) => sig.startsWith("open:"))
-      .map((sig) => sig.slice(5)),
-  );
-  for (const id of ids) {
-    const openIndex = translatedText.indexOf(`\u27EA${id}\u27EB`);
-    const closeIndex = translatedText.indexOf(`\u27EA/${id}\u27EB`);
-    if (openIndex === -1 || closeIndex === -1 || openIndex > closeIndex) {
-      return false;
-    }
-  }
-
-  return true;
+  return stack.length ? "Unclosed protected marker." : null;
 }
 
 export function validateIndividualSegmentTranslation(
   sourceText: string,
   translatedText: string,
 ): void {
-  const invalid = (): never => {
+  if (segmentProblem(sourceText, translatedText)) {
     throw new PerseusError(
       "TranslationError",
       "An individual segment response failed protocol or protected-marker validation.",
       { stage: "translation", context: { retryable: false } },
     );
-  };
-
-  if (
-    !translatedText.trim() ||
-    /\[\[\s*(?:PERSEUS|SEGMENT)\b/i.test(translatedText)
-  ) {
-    invalid();
   }
-  const markers = /⟪(\*|\/)?(\d+)⟫/g;
-  if (
-    [...translatedText.matchAll(markers)].length !==
-      (translatedText.match(/⟪/g) ?? []).length ||
-    (translatedText.match(/⟪/g) ?? []).length !==
-      (translatedText.match(/⟫/g) ?? []).length ||
-    !markersMatch(sourceText, translatedText)
-  ) {
-    invalid();
-  }
-
-  const stack: string[] = [];
-  for (const marker of translatedText.matchAll(markers)) {
-    if (marker[1] === "*") continue;
-    const id = marker[2];
-    if (!id) invalid();
-    if (marker[1] === "/") {
-      if (stack.pop() !== id) invalid();
-    } else {
-      stack.push(id);
-    }
-  }
-  if (stack.length > 0) invalid();
 }
 
 export function parseChunkTranslation(
   chunk: Chunk,
   responseText: string,
-): { units: TranslatedUnit[]; missingUnitIds: string[] } {
+): {
+  units: TranslatedUnit[];
+  missingUnitIds: string[];
+  rejected: Map<string, string>;
+} {
+  const fenced = /^\s*```[\w-]*\r?\n([\s\S]*?)\r?\n```\s*$/.exec(responseText);
+  if (fenced) responseText = fenced[1];
   const identityMatch = IDENTITY_LINE_PATTERN.exec(responseText);
 
   if (!identityMatch) {
@@ -222,21 +176,21 @@ export function parseChunkTranslation(
   const body = responseText.slice(identityMatch[0].length);
   const parsed = parseSegmentedText(body);
   const units: TranslatedUnit[] = [];
-  const missingUnitIds: string[] = [];
+  const rejected = new Map<string, string>();
 
   chunk.units.forEach((unit, index) => {
     const translated = parsed.get(index + 1);
 
-    if (translated && markersMatch(unit.sourceText, translated)) {
+    if (translated && !segmentProblem(unit.sourceText, translated)) {
       units.push({
         nodeId: unit.nodeId,
         sourceText: unit.sourceText,
         translatedText: translated,
       });
     } else {
-      missingUnitIds.push(unit.nodeId);
+      rejected.set(unit.nodeId, translated ?? "");
     }
   });
 
-  return { units, missingUnitIds };
+  return { units, missingUnitIds: [...rejected.keys()], rejected };
 }

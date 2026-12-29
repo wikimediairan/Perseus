@@ -324,3 +324,119 @@ describe("LLMTranslator — individual segment fallback", () => {
     ]);
   });
 });
+
+describe("targeted repair", () => {
+  it("explains the missing token and sends only the affected segment", async () => {
+    const source = {
+      ...chunk,
+      units: [chunk.units[0], { nodeId: "text-2", sourceText: "World ⟪*3⟫" }],
+    };
+    const provider = fakeProvider([
+      {
+        translatedText: withIdentity(
+          source,
+          "[[SEGMENT 1]]\nسلام\n[[SEGMENT 2]]\nدنیا",
+        ),
+      },
+      { translatedText: "دنیا ⟪*3⟫" },
+    ]);
+    const checkpoint = vi.fn(async () => {});
+    const result = await new LLMTranslator(
+      provider,
+      new DefaultPromptManager(),
+      getTargetWiki("fa"),
+      new ConsoleLogger(),
+    ).translateChunk(source, { checkpoint });
+    expect(checkpoint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        units: [expect.objectContaining({ nodeId: "text-1" })],
+      }),
+    );
+    expect(provider.calls).toHaveLength(2);
+    expect(provider.calls[1].systemPrompt).toContain(
+      "Missing protected marker ⟪*3⟫",
+    );
+    expect(JSON.parse(provider.calls[1].sourceText)).toEqual({
+      original: "World ⟪*3⟫",
+      previousTranslation: "دنیا",
+    });
+    expect(result.units[1].translatedText).toBe("دنیا ⟪*3⟫");
+  });
+
+  it("unwraps fenced chunks and handles conflicting duplicates without repeating valid segments", async () => {
+    const response = withIdentity(
+      chunk,
+      "[[SEGMENT 1]]\nسلام\n[[SEGMENT 2]]\nالف\n[[SEGMENT 2]]\nب",
+    );
+    const provider = fakeProvider([
+      { translatedText: "```text\n" + response + "\n```" },
+      { translatedText: "دنیا" },
+    ]);
+    await new LLMTranslator(
+      provider,
+      new DefaultPromptManager(),
+      getTargetWiki("fa"),
+      new ConsoleLogger(),
+    ).translateChunk(chunk);
+    expect(provider.calls.map((call) => call.sourceText)).toEqual([
+      expect.stringContaining("Hello"),
+      "World",
+    ]);
+  });
+});
+
+it("keeps all 79 valid segments and repairs just one of 80, including across restart", async () => {
+  const chunks = Array.from({ length: 10 }, (_, i) => ({
+    id: `chunk-${i + 1}`,
+    units: Array.from({ length: 8 }, (_, j) => ({
+      nodeId: `text-${i * 8 + j + 1}`,
+      sourceText: `Original ${i * 8 + j + 1}`,
+    })),
+  }));
+  const provider = fakeProvider(
+    chunks.flatMap((c, i) => {
+      const text = c.units
+        .map(
+          (_, j) =>
+            `[[SEGMENT ${j + 1}]]\n${i === 4 && j === 2 ? "⟪*99⟫" : "ترجمه"}`,
+        )
+        .join("\n");
+      return [
+        { translatedText: withIdentity(c, text) },
+        ...(i === 4 ? [{ translatedText: "⟪*99⟫" }] : []),
+      ];
+    }),
+  );
+  const translator = new LLMTranslator(
+    provider,
+    new DefaultPromptManager(),
+    getTargetWiki("fa"),
+    new ConsoleLogger(),
+  );
+  let count = 0;
+  let saved:
+    | import("../src/stages/05-chunking/segmentProtocol").TranslatedChunk
+    | undefined;
+  for (const c of chunks) {
+    if (c.id === "chunk-5") {
+      await expect(
+        translator.translateChunk(c, {
+          checkpoint: async (progress) => {
+            saved = progress;
+          },
+        }),
+      ).rejects.toMatchObject({ category: "TranslationError" });
+    } else count += (await translator.translateChunk(c)).units.length;
+  }
+  expect(count + (saved?.units.length ?? 0)).toBe(79);
+  expect(provider.calls).toHaveLength(11);
+  const resumed = fakeProvider([{ translatedText: "ترجمه" }]);
+  const result = await new LLMTranslator(
+    resumed,
+    new DefaultPromptManager(),
+    getTargetWiki("fa"),
+    new ConsoleLogger(),
+  ).translateChunk(chunks[4], { resume: saved });
+  expect(resumed.calls.map((call) => call.sourceText)).toEqual(["Original 35"]);
+  expect(result.units).toHaveLength(8);
+});

@@ -6,6 +6,11 @@ export interface TranslationRequest {
   targetLanguage: TargetWikiCode;
   signal?: AbortSignal;
   timeoutMs?: number;
+  limits?: {
+    maxTokens: number;
+    promptUsdPerMillion: number;
+    completionUsdPerMillion: number;
+  };
 }
 
 export interface TranslationUsage {
@@ -18,6 +23,8 @@ export interface TranslationUsage {
 
 export interface TranslationResponse {
   translatedText: string;
+  generationId?: string;
+  reportedCost?: number;
   usage?: TranslationUsage;
 }
 

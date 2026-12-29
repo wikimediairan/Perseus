@@ -140,3 +140,60 @@ describe("OpenRouterProvider — unchanged wire behavior", () => {
     }
   });
 });
+
+describe("metered OpenRouter responses", () => {
+  const provider = new OpenRouterProvider({
+    apiKey: "sk-test",
+    model: "model",
+  });
+  const request = {
+    systemPrompt: "translate",
+    sourceText: "test",
+    targetLanguage: "fa" as const,
+    limits: {
+      maxTokens: 200,
+      promptUsdPerMillion: 1,
+      completionUsdPerMillion: 5,
+    },
+  };
+  it("preserves cost-only responses without inventing token counts", async () => {
+    mockFetchOnce(200, {
+      choices: [{ message: { content: "translated" } }],
+      usage: { cost: 0.00005 },
+    });
+    const response = await provider.translate(request);
+    expect(response.usage).toBeUndefined();
+    expect(response.reportedCost).toBe(0.00005);
+  });
+  it("rejects truncated output but preserves the reported bill and generation ID", async () => {
+    mockFetchOnce(200, {
+      id: "gen-123",
+      choices: [{ finish_reason: "length", message: { content: "truncated" } }],
+      usage: {
+        prompt_tokens: 2,
+        completion_tokens: 3,
+        total_tokens: 5,
+        cost: 0.0004,
+      },
+    });
+    await expect(provider.translate(request)).rejects.toMatchObject({
+      context: {
+        generationId: "gen-123",
+        retryable: false,
+        usage: { totalTokens: 5, cost: 0.0004 },
+      },
+    });
+  });
+  it.each([
+    [-1, 2, 1],
+    [1.5, 1, 2.5],
+    [1, 1, 8],
+    [0, 0, 0],
+  ])("ignores invalid accounting %i %i %i", async (a, b, c) => {
+    mockFetchOnce(200, {
+      choices: [{ message: { content: "translated" } }],
+      usage: { prompt_tokens: a, completion_tokens: b, total_tokens: c },
+    });
+    expect((await provider.translate(request)).usage).toBeUndefined();
+  });
+});

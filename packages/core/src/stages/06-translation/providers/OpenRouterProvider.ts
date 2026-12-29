@@ -39,8 +39,9 @@ export class OpenRouterProvider implements TextProviderType {
       );
     }
 
-    const { content, usage } = await chatCompletion({
+    const { content, ...meta } = await chatCompletion({
       url: OPENROUTER_URL,
+      limits: request.limits,
       apiKey: this.config.apiKey,
       model: this.config.model,
       systemPrompt: request.systemPrompt,
@@ -51,6 +52,9 @@ export class OpenRouterProvider implements TextProviderType {
       extraHeaders: { "X-Title": "Perseus" },
     });
 
-    return { translatedText: content, usage };
+    return {
+      translatedText: content,
+      ...meta,
+    };
   }
 }

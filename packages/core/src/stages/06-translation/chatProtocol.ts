@@ -1,5 +1,5 @@
 import { PerseusError } from "../../platform/errors/PerseusError.js";
-import type { TranslationUsage } from "./LLMProvider.js";
+import type { TranslationRequest, TranslationUsage } from "./LLMProvider.js";
 
 export interface ChatCompletionParams {
   url: string;
@@ -9,17 +9,21 @@ export interface ChatCompletionParams {
   userMessage: string;
   extraHeaders?: Record<string, string>;
   providerLabel: string;
+  limits?: TranslationRequest["limits"];
   signal?: AbortSignal;
   timeoutMs?: number;
 }
 
 export interface ChatCompletionResult {
   content: string;
+  generationId?: string;
+  reportedCost?: number;
   usage?: TranslationUsage;
 }
 
 interface ChatCompletionResponse {
-  choices?: { message?: { content?: string } }[];
+  id?: string;
+  choices?: { finish_reason?: string; message?: { content?: string } }[];
   usage?: {
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -29,24 +33,43 @@ interface ChatCompletionResponse {
   error?: { message?: string };
 }
 
+function validCost(cost: unknown): cost is number {
+  return (
+    typeof cost === "number" &&
+    Number.isFinite(cost) &&
+    cost >= 0 &&
+    cost <= 1_000_000
+  );
+}
+
 function extractUsage(
   body: ChatCompletionResponse,
 ): TranslationUsage | undefined {
   const usageBody = body.usage;
   if (!usageBody) return undefined;
 
-  const hasTokenCounts =
-    typeof usageBody.prompt_tokens === "number" &&
-    typeof usageBody.completion_tokens === "number" &&
-    typeof usageBody.total_tokens === "number";
-
-  if (!hasTokenCounts) return undefined;
-
+  const {
+    prompt_tokens: promptTokens,
+    completion_tokens: completionTokens,
+    total_tokens: totalTokens,
+    cost,
+  } = usageBody;
+  if (
+    typeof promptTokens !== "number" ||
+    typeof completionTokens !== "number" ||
+    typeof totalTokens !== "number" ||
+    totalTokens !== promptTokens + completionTokens ||
+    totalTokens === 0 ||
+    ![promptTokens, completionTokens, totalTokens].every(
+      (n) => Number.isSafeInteger(n) && n >= 0 && n <= 0xffffffff,
+    )
+  )
+    return undefined;
   return {
-    promptTokens: usageBody.prompt_tokens as number,
-    completionTokens: usageBody.completion_tokens as number,
-    totalTokens: usageBody.total_tokens as number,
-    ...(typeof usageBody.cost === "number" ? { cost: usageBody.cost } : {}),
+    promptTokens,
+    completionTokens,
+    totalTokens,
+    ...(validCost(cost) ? { cost } : {}),
   };
 }
 
@@ -80,10 +103,22 @@ export async function chatCompletion(
           { role: "user", content: params.userMessage },
         ],
         temperature: 0.3,
+        ...(params.limits && {
+          max_tokens: params.limits.maxTokens,
+          provider: {
+            require_parameters: true,
+            max_price: {
+              prompt: params.limits.promptUsdPerMillion,
+              completion: params.limits.completionUsdPerMillion,
+              request: 0,
+            },
+          },
+        }),
       }),
       signal: controller.signal,
     });
-    body = (await response.json().catch(() => ({}))) as ChatCompletionResponse;
+    body = ((await response.json().catch(() => ({}))) ??
+      {}) as ChatCompletionResponse;
   } catch (error) {
     throw new PerseusError(
       "ProviderError",
@@ -100,14 +135,44 @@ export async function chatCompletion(
     params.signal?.removeEventListener("abort", abort);
   }
 
+  const usage = extractUsage(body);
+  const generationId =
+    typeof body.id === "string" && /^[\w.-]{1,128}$/.test(body.id)
+      ? body.id
+      : undefined;
+  // A bill can be present even when the response lacks trustworthy token counts.
+  const reportedCost = body.usage?.cost;
+  const meta = {
+    ...(!usage && validCost(reportedCost) && { reportedCost }),
+    ...(usage && { usage }),
+    ...(generationId && { generationId }),
+  };
   if (!response.ok) {
     throw new PerseusError(
       "ProviderError",
       `${params.providerLabel} request failed (HTTP ${response.status}).`,
-      { stage: "translation", context: { status: response.status } },
+      {
+        stage: "translation",
+        context: {
+          ...meta,
+          status: response.status,
+          retryable: response.status === 429 || response.status >= 500,
+        },
+      },
     );
   }
 
+  const finish = body.choices?.[0]?.finish_reason;
+  if (params.limits && (body.error || (finish && finish !== "stop"))) {
+    throw new PerseusError(
+      "ProviderError",
+      "The model did not finish its response.",
+      {
+        stage: "translation",
+        context: { ...meta, retryable: false },
+      },
+    );
+  }
   const content = body.choices?.[0]?.message?.content;
 
   if (typeof content !== "string" || !content.trim()) {
@@ -115,10 +180,11 @@ export async function chatCompletion(
       "ProviderError",
       `${params.providerLabel} returned an empty translation.`,
       {
+        context: meta,
         stage: "translation",
       },
     );
   }
 
-  return { content, usage: extractUsage(body) };
+  return { content, ...meta };
 }
