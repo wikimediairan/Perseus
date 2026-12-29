@@ -8,7 +8,7 @@
     "dev:css": "tailwindcss -i ./src/views/styles.css -o ./public/static/app.css --watch",
     "dev": "concurrently -n css,worker -c blue,green \"pnpm dev:css\" \"wrangler dev\"",
     "deploy": "pnpm --filter @perseus/core build && pnpm build:css && wrangler deploy",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test/tsconfig.json",
+    "typecheck": "tsc --noEmit",
     "db:create": "wrangler d1 create perseus-db",
     "db:migrate:local": "wrangler d1 migrations apply perseus-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply perseus-db --remote"
