@@ -37,16 +37,11 @@ describe("External links — issue 6", () => {
 
     const ir = buildIRFromParsoidHtml(html, "Test");
 
-    // A TextNode IS created (its raw text is just the solo placeholder
-    // token, e.g. "⟪*1⟫") — but it carries no actual letters once the
-    // placeholder token itself is stripped, so the real Extractor (the
-    // same class used in production) excludes it from the worklist.
+    // Opaque markers without prose never enter the worklist.
     // Nothing ever gets sent to translation, and since it's never in the
     // worklist, Merger never rewrites this element's innerHTML either —
     // the original DOM (and thus the original wikitext) is reproduced
     // byte-for-byte with zero risk from the translation round-trip.
-    expect(ir.textNodes).toHaveLength(1);
-
     const worklist = new WikipediaExtractor();
     return worklist.extract(ir).then((units) => {
       expect(units).toHaveLength(0);

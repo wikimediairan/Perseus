@@ -215,6 +215,24 @@ describe("Marker integrity — Layer 2 (only reached once Layer 1 passes)", () =
     expect(units).toHaveLength(2);
   });
 
+  it("rejects a moved nested citation and an empty link label", () => {
+    const source: Chunk = {
+      id: "chunk-ref",
+      units: [
+        { nodeId: "text-1", sourceText: "⟪1⟫word ⟪*2⟫⟪/1⟫ and ⟪3⟫link⟪/3⟫" },
+      ],
+    };
+    for (const damaged of [
+      "⟪1⟫کلمه⟪/1⟫ ⟪*2⟫ و ⟪3⟫پیوند⟪/3⟫",
+      "⟪1⟫کلمه ⟪*2⟫⟪/1⟫ و ⟪3⟫⟪/3⟫",
+    ]) {
+      expect(
+        parseChunkTranslation(source, bodyFor(source, [damaged]))
+          .missingUnitIds,
+      ).toEqual(["text-1"]);
+    }
+  });
+
   it("rejects (treats as missing) a segment with a dropped marker", () => {
     const text = bodyFor(chunkA, ["سلام دنیا.", "پاراگراف دوم."]); // segment 1 lost ⟪1⟫/⟪/1⟫ entirely
     const { units, missingUnitIds } = parseChunkTranslation(chunkA, text);

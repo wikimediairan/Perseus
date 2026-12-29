@@ -29,8 +29,7 @@ export const WIKIMEDIA_MODEL_LABELS: Record<WikimediaModel, string> = {
   "openai/gpt-5-mini": "GPT 5 Mini",
   "openai/gpt-5.4-mini": "GPT 5.4 Mini",
   "z-ai/glm-5.2": "GLM 5.2",
-  "google/gemini-2.5-flash": "Gemini 2.5 Flash",
-  "google/gemini-3.5-flash-light": "Gemini 3.5 Flash Light",
+  "google/gemini-3.5-flash-lite": "Gemini 3.5 Flash Lite",
 };
 
 export const MODEL_PLACEHOLDER: Record<LLMProviderConfig["kind"], string> = {

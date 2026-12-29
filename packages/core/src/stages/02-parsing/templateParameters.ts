@@ -193,7 +193,11 @@ function buildParamNode(
   const translatedHolder: Box<string> = { value: text };
   const nodeId = nextNodeId();
   onLeaf({ id: nodeId, text }, (translated) => {
-    translatedHolder.value = translated;
+    // A translated label cannot introduce new template parameters or markup.
+    if (/\{\{|\}\}|\[\[|\]\]|<\/?[a-z]/i.test(translated)) {
+      throw new Error("Unexpected Wikitext in translated template parameter");
+    }
+    translatedHolder.value = translated.replaceAll("|", "{{!}}");
     requestCommit();
   });
 
@@ -318,7 +322,14 @@ export function extractTemplateParameterUnits(
   ];
 
   for (const el of allTransclusions) {
-    if (!isOutermostTransclusion(el) || excludedElements?.has(el)) continue;
+    if (
+      !isOutermostTransclusion(el) ||
+      excludedElements?.has(el) ||
+      el.closest(
+        '[typeof~="mw:Extension/ref"],[typeof~="mw:Extension/references"]',
+      )
+    )
+      continue;
 
     const dataMw = readDataMw(el);
     const templateName = dataMw?.parts?.[0]?.template?.target?.wt;
@@ -359,7 +370,7 @@ export function extractTemplateParameterUnits(
     commitRef = () => {
       const newParams: Record<string, { wt: string }> = {};
       for (const { name, getValue } of paramGetters) {
-        newParams[name] = { wt: getValue() };
+        newParams[name] = { ...params[name], wt: getValue() };
       }
       const fullDataMw = JSON.parse(
         (el as HTMLElement).dataset?.mw ?? el.getAttribute("data-mw") ?? "{}",

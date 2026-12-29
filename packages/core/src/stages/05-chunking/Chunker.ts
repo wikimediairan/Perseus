@@ -34,14 +34,17 @@ export class SizeBoundedChunker implements Chunker {
     };
 
     for (const unit of worklist) {
-      const size = unit.sourceText.length;
+      // Include the segment header in the chunk budget. One oversized unit
+      // remains indivisible so that nested markers never cross requests.
+      const size = () =>
+        unit.sourceText.length + `[[SEGMENT ${current.length + 1}]]\n\n`.length;
 
-      if (current.length > 0 && currentSize + size > this.maxChunkChars) {
+      if (current.length > 0 && currentSize + size() > this.maxChunkChars) {
         flush();
       }
 
+      currentSize += size();
       current.push(unit);
-      currentSize += size;
     }
 
     flush();

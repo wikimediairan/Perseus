@@ -202,7 +202,7 @@ export class WikidataLinkResolver implements LinkResolver {
 
       const anchor = ir.structure.linkElements.get(link.id);
 
-      if (anchor && link.resolvedTarget) {
+      if (anchor && link.resolvedTarget && !link.fragment) {
         anchor.setAttribute(
           "href",
           `./${encodeURIComponent(link.resolvedTarget.replaceAll(" ", "_"))}`,

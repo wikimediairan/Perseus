@@ -128,6 +128,25 @@ describe("selectSections", () => {
 });
 
 describe("reference preservation", () => {
+  it("recovers a list-defined citation from the linked footnote and keeps its reuse", () => {
+    const marker = `<sup typeof="mw:Extension/ref" data-mw='{"name":"ref","attrs":{"name":"book","group":"notes"}}'><a href="./Page#cite_note-book-1">1</a></sup>`;
+    const selected = selectSections(
+      `<p>First ${marker} and second ${marker}</p><h2>Notes</h2>
+      <div typeof="mw:Extension/references"><ol><li id="cite_note-book-1">
+      <span class="mw-reference-text" id="mw-reference-text-cite_note-book-1">A source</span>
+      </li></ol></div>`,
+      {
+        lead: true,
+        sections: { "sec-1": { selected: false, ownText: false } },
+      },
+    );
+    const refs = Array.from(selected.root.querySelectorAll("sup"), (el) =>
+      JSON.parse(el.getAttribute("data-mw") ?? "{}"),
+    );
+    expect(refs[0].body.id).toBe("mw-reference-text-cite_note-book-1");
+    expect(refs[1].body).toBeUndefined();
+  });
+
   it("retains a reference section whose definitions are used by selected text", () => {
     const html = `
       <h2>Usage</h2>

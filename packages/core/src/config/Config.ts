@@ -19,8 +19,7 @@ export const WIKIMEDIA_MODELS = [
   "openai/gpt-5-mini",
   "openai/gpt-5.4-mini",
   "z-ai/glm-5.2",
-  "google/gemini-2.5-flash",
-  "google/gemini-3.5-flash-light",
+  "google/gemini-3.5-flash-lite",
 ] as const;
 
 export type WikimediaModel = (typeof WIKIMEDIA_MODELS)[number];
@@ -36,7 +35,7 @@ export type LLMProviderConfig =
   | NineRouterProviderConfig
   | WikimediaProviderConfig;
 
-export const DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash";
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.5-flash-lite";
 
 export const DEFAULT_NINEROUTER_BASE_URL = "http://localhost:20128";
 

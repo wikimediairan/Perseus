@@ -1,7 +1,8 @@
 import type { IntermediateRepresentation } from "../../ir/IntermediateRepresentation.js";
 import { PerseusError } from "../../platform/errors/PerseusError.js";
 import type { Logger } from "../../platform/logging/Logger.js";
-import { reconstructHtmlFromPlaceholders } from "../02-parsing/placeholders.js";
+import { reconstructFragment } from "../02-parsing/placeholders.js";
+import { segmentProblem } from "../05-chunking/segmentProtocol.js";
 import type { TranslatedChunk } from "../06-translation/Translator.js";
 
 export interface Merger {
@@ -47,6 +48,20 @@ export class DomMerger implements Merger {
             },
           );
         }
+        const source = nodeById.get(unit.nodeId)?.text;
+        if (
+          source !== unit.sourceText ||
+          segmentProblem(source, unit.translatedText)
+        ) {
+          throw new PerseusError(
+            "MergeError",
+            "Translation does not match the source unit.",
+            {
+              stage: "merge",
+              context: { nodeId: unit.nodeId },
+            },
+          );
+        }
       }
     }
 
@@ -72,10 +87,14 @@ export class DomMerger implements Merger {
         if (templateWriter) {
           templateWriter(unit.translatedText);
         } else {
-          element.innerHTML = reconstructHtmlFromPlaceholders(
-            unit.translatedText,
-            placeholders,
-            ir.citations,
+          element.replaceChildren(
+            reconstructFragment(
+              element.ownerDocument,
+              unit.translatedText,
+              placeholders,
+              ir.citations,
+              true,
+            ),
           );
         }
 

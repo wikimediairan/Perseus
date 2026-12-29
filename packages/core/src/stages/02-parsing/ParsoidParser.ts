@@ -229,6 +229,19 @@ export function buildIRFromParsoidRoot(
     root,
     languageCodeFromDomain(sourceDomain),
   );
+  // Parsoid may render one template as several siblings with a shared
+  // about ID. Only the data-mw parameters are authoritative for that group.
+  const templateIds = new Set(
+    Array.from(
+      root.querySelectorAll('[typeof~="mw:Transclusion"][about]'),
+      (el) => el.getAttribute("about"),
+    ),
+  );
+  for (const el of root.querySelectorAll("[about]")) {
+    if (!templateIds.has(el.getAttribute("about"))) continue;
+    for (const child of el.querySelectorAll("*"))
+      referenceSectionElements.add(child);
+  }
 
   for (const a of root.querySelectorAll('a[rel~="mw:WikiLink"]')) {
     if (isInsideProtectedRegion(a) || referenceSectionElements.has(a)) {
@@ -296,7 +309,7 @@ export function buildIRFromParsoidRoot(
     }
 
     const { text, placeholders } = flattenToPlaceholderText(block, citations);
-    if (!text) {
+    if (!text.replace(/⟪[*/]?\d+⟫/g, "").trim()) {
       continue;
     }
 

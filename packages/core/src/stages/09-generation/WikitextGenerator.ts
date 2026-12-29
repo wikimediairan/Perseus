@@ -5,6 +5,7 @@ import {
 import type { TargetWikiDefinition } from "../../config/targetWikis.js";
 import type { IntermediateRepresentation } from "../../ir/IntermediateRepresentation.js";
 import { PerseusError } from "../../platform/errors/PerseusError.js";
+import { serializeParsoid } from "../../selection/serializeParsoid.js";
 import { applyInterwikiFallbackLinks } from "./interwikiFallback.js";
 import { localizeReferenceSections } from "./sectionLocalization.js";
 import { removeDenylistedTemplates } from "./templateRemoval.js";
@@ -41,7 +42,7 @@ export class WikipediaWikitextGenerator implements WikitextGenerator {
       applyInterwikiFallbackLinks(root, ir, targetWiki);
     }
 
-    const html = root.innerHTML;
+    const html = serializeParsoid(root);
     const title = encodeURIComponent(ir.sourceTitle || "Untitled");
     const domain = ir.sourceDomain ?? WIKIPEDIA_DOMAIN;
     const endpoint = `https://${domain}/api/rest_v1/transform/html/to/wikitext/${title}`;

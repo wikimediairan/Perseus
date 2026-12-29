@@ -103,6 +103,10 @@ export async function chatCompletion(
           { role: "user", content: params.userMessage },
         ],
         temperature: 0.3,
+        ...(params.providerLabel === "OpenRouter" &&
+          params.limits && {
+            reasoning: { enabled: false },
+          }),
         ...(params.limits && {
           max_tokens: params.limits.maxTokens,
           provider: {
@@ -156,7 +160,10 @@ export async function chatCompletion(
         context: {
           ...meta,
           status: response.status,
-          retryable: response.status === 429 || response.status >= 500,
+          retryable:
+            response.status === 429 ||
+            response.status === 408 ||
+            response.status >= 500,
         },
       },
     );
@@ -169,7 +176,7 @@ export async function chatCompletion(
       "The model did not finish its response.",
       {
         stage: "translation",
-        context: { ...meta, retryable: false },
+        context: { ...meta, finish, retryable: false },
       },
     );
   }

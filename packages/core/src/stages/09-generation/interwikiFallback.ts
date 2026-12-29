@@ -5,9 +5,20 @@ import {
   normalizeTitle,
 } from "../../ir/wikitextLinkUtils.js";
 
-function createAboutIdMinter(): () => string {
+function createAboutIdMinter(root: Element): () => string {
+  const taken = new Set(
+    Array.from(root.querySelectorAll("[about]"), (el) =>
+      el.getAttribute("about"),
+    ),
+  );
   let counter = 0;
-  return () => `#mwt${++counter}`;
+  return () => {
+    let id: string;
+    do {
+      id = `#mwt${++counter}`;
+    } while (taken.has(id));
+    return id;
+  };
 }
 
 function buildInterwikiTemplateElement(
@@ -46,14 +57,21 @@ export function applyInterwikiFallbackLinks(
     );
   }
 
-  const nextAboutId = createAboutIdMinter();
+  const nextAboutId = createAboutIdMinter(root);
   let rewritten = 0;
 
   for (const anchor of [...root.querySelectorAll('a[rel~="mw:WikiLink"]')]) {
+    if (
+      anchor.closest(
+        '[typeof~="mw:Extension/ref"],[typeof~="mw:Extension/references"],[typeof*="mw:Transclusion"]',
+      )
+    )
+      continue;
     const href = anchor.getAttribute("href") ?? "";
     const decoded = decodeURIComponent(href.replace(/^\.\//, ""));
 
-    const withoutFragment = decoded.split("#")[0];
+    if (decoded.includes("#")) continue;
+    const withoutFragment = decoded;
     const normalized = normalizeTitle(withoutFragment);
 
     if (!resolutionByOriginalTitle.has(normalized)) {

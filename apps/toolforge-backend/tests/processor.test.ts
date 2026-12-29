@@ -24,7 +24,7 @@ const config: AppConfig = {
     scope: "",
   },
   openRouterApiKey: "test-key",
-  model: "google/gemini-2.5-flash",
+  model: "google/gemini-3.5-flash-lite",
   userAgent: "Perseus Test/0.1",
   jobRetentionHours: 24,
   jobMetadataRetentionDays: 30,
@@ -82,6 +82,40 @@ function mockFetch(wikitext: string) {
 }
 
 describe("job processor", () => {
+  it.each([401, 403, 404, 422])(
+    "stops a permanent provider error %i after one request",
+    async (status) => {
+      const store = new MemoryStore();
+      const user = await store.upsertUser("42", "Tester");
+      const job = await store.createJob({
+        userId: user.id,
+        source,
+        targetWiki: "fa",
+        selection: { lead: true, sections: {} },
+        sections: [],
+        sourceHtml: "<p>Hello world.</p>",
+        replaceExisting: false,
+      });
+      const claimed = await store.claimNextJob("worker-test", 60);
+      if (!claimed) throw new Error("Missing claim");
+      const fetchMock = vi.fn(async () => new Response("{}", { status }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        await processJob(store, config, claimed);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect((await store.getJob(job.id))?.errorCode).toBe(
+        status === 404 ? "MODEL_UNAVAILABLE" : "PROVIDER_REJECTED",
+      );
+      expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
+        spent: 0,
+        reserved: 0,
+      });
+    },
+  );
+
   it("completes when a missing segment is safely translated individually", async () => {
     const store = new MemoryStore();
     const user = await store.upsertUser("47", "FallbackSuccessTester");
@@ -183,6 +217,7 @@ describe("job processor", () => {
       ),
     ).toMatchObject({
       max_tokens: call?.call.outputLimit,
+      reasoning: { enabled: false },
       provider: {
         require_parameters: true,
         max_price: { prompt: 1, completion: 5, request: 0 },

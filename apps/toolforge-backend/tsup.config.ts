@@ -5,6 +5,7 @@ export default defineConfig({
     api: "src/api.ts",
     worker: "src/worker.ts",
     migrate: "src/migrate.ts",
+    "check-model": "src/check-model.ts",
   },
   format: ["esm"],
   platform: "node",

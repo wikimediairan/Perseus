@@ -16,6 +16,7 @@ export interface WikitextTokenSpan {
   kind: "link" | "opaque";
 
   target?: string;
+  originalTarget?: string;
 
   render: () => string;
 }
@@ -55,6 +56,8 @@ function findMatchingBracketEnd(wt: string, start: number): number {
 const REF_TAG_PATTERN = /<ref\b[^>]*\/>|<ref\b[^>]*>[\s\S]*?<\/ref>/i;
 
 const HTML_COMMENT_PATTERN = /<!--[\s\S]*?-->/;
+const INLINE_MARKUP =
+  /^(?:<\/?[a-z][a-z0-9-]*(?:\s+(?:"[^"]*"|'[^']*'|[^'"<>])*)?\s*\/?>|'{2,5})/i;
 
 export interface TokenizeOptions {
   onNestedTemplate: (rawTemplateCall: string) => WikitextTokenSpan;
@@ -104,6 +107,7 @@ export function tokenizeWikitextValue(
         id,
         kind: "link",
         target,
+        originalTarget: rawTarget,
         render: () => label, // unused for "link" spans — reconstruction rebuilds `[[target|label]]` (or an interwiki fallback call) directly, see reconstructWikitextValue
       });
       text += openToken(id) + label + closeToken(id);
@@ -131,6 +135,14 @@ export function tokenizeWikitextValue(
       continue;
     }
 
+    const markup = INLINE_MARKUP.exec(wt.slice(i))?.[0];
+    if (markup) {
+      const id = nextId();
+      spans.push({ id, kind: "opaque", render: () => markup });
+      text += soloToken(id);
+      i += markup.length;
+      continue;
+    }
     text += wt[i];
     i++;
   }
@@ -158,9 +170,10 @@ export function reconstructWikitextValue(
       }
 
       const label = wt.slice(openIdx + open.length, closeIdx);
-      const resolution = linkResolutions?.get(
-        normalizeTitle(span.target ?? ""),
-      );
+      const original = span.originalTarget ?? span.target ?? "";
+      const resolution = original.includes("#")
+        ? undefined
+        : linkResolutions?.get(normalizeTitle(span.target ?? ""));
 
       let rebuilt: string;
 
@@ -181,9 +194,7 @@ export function reconstructWikitextValue(
         );
       } else {
         rebuilt =
-          label === span.target
-            ? `[[${span.target}]]`
-            : `[[${span.target}|${label}]]`;
+          label === original ? `[[${original}]]` : `[[${original}|${label}]]`;
       }
 
       wt = wt.slice(0, openIdx) + rebuilt + wt.slice(closeIdx + close.length);

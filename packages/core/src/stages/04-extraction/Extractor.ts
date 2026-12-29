@@ -18,7 +18,7 @@ export class WikipediaExtractor implements Extractor {
 
     for (const node of ir.textNodes) {
       const withoutPlaceholderTokens = node.text.replaceAll(
-        /\u27EA\/?\d+\u27EB/g,
+        /\u27EA[*/]?\d+\u27EB/g,
         "",
       );
 

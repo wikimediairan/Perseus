@@ -1,4 +1,5 @@
 import { citationKey } from "../ir/citation.js";
+import { serializeParsoid } from "./serializeParsoid.js";
 
 export interface SectionNode {
   id: string;
@@ -144,8 +145,7 @@ function parseDataMw(element: Element): {
   attrs?: { name?: string; group?: string };
   body?: { html?: string; id?: string };
 } | null {
-  const raw =
-    (element as HTMLElement).dataset?.mw ?? element.getAttribute("data-mw");
+  const raw = element.getAttribute("data-mw");
   if (!raw) return null;
   try {
     return JSON.parse(raw) as {
@@ -202,6 +202,27 @@ function preserveReferences(
   }
 
   let recovered = false;
+  // Parsoid serializes a template's expanded HTML from its original
+  // parameters. A marker inside an infobox cannot carry a new definition.
+  const templateIds = new Set(
+    Array.from(
+      root.querySelectorAll('[typeof~="mw:Transclusion"][about]'),
+      (el) => el.getAttribute("about"),
+    ),
+  );
+  const insideTemplate = (ref: Element) => {
+    for (let el = ref.parentElement; el && el !== root; el = el.parentElement) {
+      if (
+        el.matches('[typeof~="mw:Transclusion"]') ||
+        templateIds.has(el.getAttribute("about"))
+      )
+        return true;
+    }
+    return false;
+  };
+  const standalone = new Set(
+    kept.filter((ref) => !insideTemplate(ref)).map(refKey),
+  );
   for (const ref of kept) {
     const data = parseDataMw(ref);
     if (!data) throw invalid();
@@ -209,21 +230,39 @@ function preserveReferences(
     if (!data.body?.id && typeof data.body?.html !== "string") {
       if (!key) throw invalid();
       if (defined.has(key)) continue;
+      if (standalone.has(key) && insideTemplate(ref)) continue;
       const definition = definitions.get(key);
-      if (!definition) throw invalid();
-      data.body = parseDataMw(definition)?.body;
+      if (definition) {
+        data.body = parseDataMw(definition)?.body;
+      } else {
+        // List-defined references have no defining sup. Follow the actual
+        // footnote link, rather than guessing an ID from the citation name.
+        const href = ref.querySelector("a[href]")?.getAttribute("href");
+        const noteId = href?.split("#")[1];
+        if (!noteId?.startsWith("cite_note-")) throw invalid();
+        const note = root.ownerDocument.getElementById(noteId);
+        const body = note?.querySelector(".mw-reference-text");
+        if (
+          !body?.id ||
+          !root.contains(body) ||
+          !body.closest('[typeof~="mw:Extension/references"]')
+        )
+          throw invalid();
+        data.body = { id: body.id };
+      }
       defined.add(key);
       recovered = true;
     }
     if (data.body?.id) {
       const body = root.ownerDocument.getElementById(data.body.id);
-      if (!body) throw invalid();
+      if (!body || !root.contains(body) || !body.innerHTML.trim())
+        throw invalid();
       if (!retained(body)) {
         const list = body.closest('[typeof~="mw:Extension/references"]');
         if (list && assigned.has(list)) {
           keptBlocks.add(list);
         }
-        if (!retained(body)) data.body = { html: body.innerHTML };
+        if (!retained(body)) data.body = { html: serializeParsoid(body) };
         recovered = true;
       }
     }
@@ -325,7 +364,7 @@ export function selectSectionsFromRoot(
     }
   }
 
-  const htmlAfter = (root.innerHTML ?? "").trim();
+  const htmlAfter = serializeParsoid(root).trim();
   if (!htmlAfter) {
     throw new SectionSelectionError(
       "EMPTY_SELECTION",

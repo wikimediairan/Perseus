@@ -1,5 +1,7 @@
+import { DEFAULT_OPENROUTER_MODEL } from "@perseus/core";
 import { z } from "zod";
 import { defaults, type QuotaPolicy } from "./quota.js";
+import { version } from "./util/log.js";
 
 const budget = z.coerce.number().int().min(0).max(1_000_000_000);
 const rate = z.coerce.number().finite().positive().max(1000);
@@ -20,13 +22,13 @@ const envSchema = z.object({
   OAUTH_SCOPE: z.string().default(""),
 
   OPENROUTER_API_KEY: z.string().default(""),
-  PERSEUS_MODEL: z.string().default("google/gemini-2.5-flash"),
+  PERSEUS_MODEL: z.string().default(DEFAULT_OPENROUTER_MODEL),
 
   PERSEUS_USER_AGENT: z
     .string()
     .min(1)
     .default(
-      "Perseus Toolforge Backend/0.1 (https://github.com/wikimediairan/Perseus)",
+      `Perseus Toolforge Backend/${version} (https://github.com/wikimediairan/Perseus)`,
     ),
 
   JOB_RETENTION_HOURS: z.coerce.number().int().positive().default(24),

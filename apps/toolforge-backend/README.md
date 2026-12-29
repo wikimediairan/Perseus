@@ -379,8 +379,14 @@ From the repository root, use `pnpm deploy:toolforge --check` to build Core
 and the backend, typecheck, run tests and audit both the workspace and the
 npm runtime lock. `pnpm deploy:toolforge` also transfers the package over SSH
 and installs it in a separate directory using `npm ci` in a Node 22 shell.
+Before migration and activation it checks OpenRouter access and live endpoint
+support for the configured model, output limit, reasoning control and prices.
 The script runs `npm run migrate` before activation. Review changed SQL before
 using `--reviewed-migrations`. The migration runner skips recorded filenames.
+
+Set `PERSEUS_LIVE_WIKIPEDIA=1` when running the backend tests to check the
+lead and full text of four pinned revisions against live Parsoid. These tests
+use unchanged prose and check Wikitext and citations without model calls.
 
 The script keeps the previous directory including dependencies, restarts both
 jobs and checks the public API version and fresh worker startup. It restores

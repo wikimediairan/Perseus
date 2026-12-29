@@ -174,11 +174,6 @@ export async function assemble(
     current = await merger.merge(current, [chunk]);
   }
 
-  // linkedom (the Toolforge DOM) serializes raw ampersands in attributes,
-  // unlike a browser DOM. Escape them before Core's HTML-to-wikitext step so
-  // URLs and data-mw values survive a second HTML parse.
-  normalizeAttributeEntities(current);
-
   const generator = new WikipediaWikitextGenerator();
   let wikitext = await generator.generate(current, getTargetWiki(targetWiki));
   const generatedRoot =
@@ -207,18 +202,6 @@ export async function assemble(
   );
 
   return wikitext;
-}
-
-function normalizeAttributeEntities(ir: IntermediateRepresentation): void {
-  for (const element of ir.structure.document.querySelectorAll("*")) {
-    for (const attribute of Array.from(element.attributes)) {
-      if (!attribute.value.includes("&")) continue;
-      element.setAttribute(
-        attribute.name,
-        attribute.value.replaceAll("&", "&amp;"),
-      );
-    }
-  }
 }
 
 function hasReferencesSection(wikitext: string): boolean {

@@ -75,12 +75,13 @@ node -e 'if (process.versions.node.split(".")[0] !== "22") process.exit(1)'
 npm ci --omit=dev --ignore-scripts --no-fund --no-audit
 node --check dist/api.js
 node --check dist/worker.js
+node dist/check-model.js
 node --input-type=module -e 'import {DOMParser} from "linkedom"; if (new DOMParser().parseFromString("<p>ok</p>", "text/html").querySelector("p").textContent !== "ok") process.exit(1)'
 npm run migrate
 touch prepared
 INSTALL
   toolforge webservice node22 shell /bin/sh "$stage/prepare.sh" </dev/null 2>&1 |
-    grep -E '"event":"(skipped|applied|failed)"|^added [0-9]+ packages|^npm error code [A-Z0-9_]+$' || true
+    grep -E '"event":"(skipped|applied|failed)"|^added [0-9]+ packages|^npm error code [A-Z0-9_]+$|^OpenRouter model, access or routing constraints failed preflight$' || true
   [[ -f "$stage/prepared" ]] || { echo "Node 22 setup or migration failed" >&2; return 1; }
 }
 

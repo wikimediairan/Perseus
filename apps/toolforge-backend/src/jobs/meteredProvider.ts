@@ -89,6 +89,7 @@ export function meterChunk(
       const meta = provider?.context as
         | {
             status?: number;
+            finish?: string;
             usage?: TranslationUsage;
             generationId?: string;
             reportedCost?: number;
@@ -99,12 +100,31 @@ export function meterChunk(
       outcome.generationId = meta?.generationId;
       if (meta?.usage || meta?.reportedCost !== undefined)
         outcome.status = "invalid";
-      else if (
+      if (meta?.status === 404) {
+        throw new ApiError(
+          503,
+          "MODEL_UNAVAILABLE",
+          "The configured model has no available provider route.",
+        );
+      }
+      if (meta?.status && [400, 401, 402, 403, 422].includes(meta.status)) {
+        throw new ApiError(
+          503,
+          "PROVIDER_REJECTED",
+          "The provider rejected the request. Check the model, credentials and billing.",
+        );
+      }
+      if (meta?.finish === "length") {
+        throw new ApiError(
+          502,
+          "OUTPUT_LIMIT",
+          "The provider exhausted the output budget without completing the translation.",
+        );
+      }
+      if (
+        outcome.status !== "invalid" &&
         provider?.category !== "ConfigurationError" &&
-        !(
-          meta?.status &&
-          [400, 401, 402, 403, 404, 422, 429].includes(meta.status)
-        )
+        meta?.status !== 429
       ) {
         outcome.status = "unknown";
         throw new ApiError(

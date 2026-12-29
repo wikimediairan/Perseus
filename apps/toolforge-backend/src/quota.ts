@@ -6,6 +6,9 @@ import type {
 import { ApiError } from "./util/errors.js";
 
 export const budgetStops = [
+  "MODEL_UNAVAILABLE",
+  "PROVIDER_REJECTED",
+  "OUTPUT_LIMIT",
   "TOKEN_QUOTA_EXHAUSTED",
   "SERVICE_BUDGET_EXHAUSTED",
   "CALL_COST_LIMIT",

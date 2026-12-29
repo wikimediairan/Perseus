@@ -63,6 +63,13 @@ export function flattenToPlaceholderText(
   registry: CitationRegistry,
 ): { text: string; placeholders: PlaceholderSpan[] } {
   const placeholders: PlaceholderSpan[] = [];
+  const grouped = new Set<Element>();
+  const templateIds = new Set(
+    Array.from(
+      root.querySelectorAll('[typeof~="mw:Transclusion"][about]'),
+      (el) => el.getAttribute("about"),
+    ),
+  );
   let nextId = 1;
   let text = "";
 
@@ -88,6 +95,7 @@ export function flattenToPlaceholderText(
     }
 
     const el = node as Element;
+    if (grouped.has(el)) return;
     const tag = el.tagName.toLowerCase();
 
     if (isCitationMarker(el)) {
@@ -107,18 +115,29 @@ export function flattenToPlaceholderText(
       return;
     }
 
-    if (isBareExternalLink(el)) {
+    // Opaque children must occupy a slot even when their rendered text is empty.
+    // Their DOM, including data-mw, stays outside the translation request.
+    if (
+      isBareExternalLink(el) ||
+      isTransclusion(el) ||
+      templateIds.has(el.getAttribute("about")) ||
+      !TRANSPARENT_INLINE_TAGS.has(tag) ||
+      (el.hasAttribute("typeof") &&
+        /mw:(?:Extension\/|Entity\b)/.test(el.getAttribute("typeof") ?? ""))
+    ) {
       const id = nextId++;
-      placeholders.push({ id, tag, element: el, verbatim: true });
+      const about = el.getAttribute("about");
+      const siblings: Element[] = [];
+      if (about && templateIds.has(about)) {
+        let next = el.nextElementSibling;
+        while (next?.getAttribute("about") === about) {
+          siblings.push(next);
+          grouped.add(next);
+          next = next.nextElementSibling;
+        }
+      }
+      placeholders.push({ id, tag, element: el, verbatim: true, siblings });
       text += soloToken(id);
-      return;
-    }
-
-    if (isTransclusion(el)) {
-      return;
-    }
-
-    if (!TRANSPARENT_INLINE_TAGS.has(tag)) {
       return;
     }
 
@@ -141,72 +160,70 @@ export function flattenToPlaceholderText(
   return { text: text.trim(), placeholders };
 }
 
+// Build nodes directly. Re-parsing outerHTML decodes the entities inside
+// data-mw a second time and can turn a populated citation into invalid JSON.
+export function reconstructFragment(
+  document: Document,
+  translatedText: string,
+  placeholders: PlaceholderSpan[],
+  registry: CitationRegistry,
+  moveOpaque = false,
+): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  const spans = new Map(placeholders.map((span) => [span.id, span]));
+  const parents: (Element | DocumentFragment)[] = [fragment];
+  const current = () => assertDefined(parents.at(-1), "Unbalanced placeholder");
+  let offset = 0;
+  for (const match of translatedText.matchAll(/⟪([*/]?)(\d+)⟫/g)) {
+    current().appendChild(
+      document.createTextNode(translatedText.slice(offset, match.index)),
+    );
+    offset = match.index + match[0].length;
+    const span = assertDefined(
+      spans.get(Number(match[2])),
+      "Unknown placeholder",
+    );
+    if (match[1] === "/") {
+      parents.pop();
+      continue;
+    }
+    if (span.verbatimHtml !== undefined) {
+      current().appendChild(
+        document.createComment(span.verbatimHtml.slice(4, -3)),
+      );
+      continue;
+    }
+    const source = assertDefined(span.element, "Missing source element");
+    if (
+      span.citationId &&
+      registry.getReferenceHtml(span.citationId, source) !== source.outerHTML
+    ) {
+      throw new Error("Citation changed before reconstruction");
+    }
+    const opaque = match[1] === "*";
+    const clone =
+      opaque && moveOpaque ? source : (source.cloneNode(opaque) as Element);
+    current().appendChild(clone);
+    for (const sibling of span.siblings ?? []) {
+      current().appendChild(moveOpaque ? sibling : sibling.cloneNode(true));
+    }
+    if (!opaque) parents.push(clone);
+  }
+  current().appendChild(document.createTextNode(translatedText.slice(offset)));
+  return fragment;
+}
+
 export function reconstructHtmlFromPlaceholders(
   translatedText: string,
   placeholders: PlaceholderSpan[],
   registry: CitationRegistry,
 ): string {
-  let html = escapeHtmlExceptTokens(translatedText);
-
-  for (const span of placeholders) {
-    if (span.verbatimHtml !== undefined) {
-      html = html.split(soloToken(span.id)).join(span.verbatimHtml);
-      continue;
-    }
-
-    if (span.verbatim) {
-      const element = assertDefined(
-        span.element,
-        `Verbatim placeholder ${span.id} (<${span.tag}>) is missing its source element.`,
-      );
-      html = html.split(soloToken(span.id)).join(element.outerHTML);
-      continue;
-    }
-
-    if (span.citationId !== undefined) {
-      let citationHtml = registry.getReferenceHtml(
-        span.citationId,
-        span.element,
-      );
-
-      if (citationHtml === undefined) {
-        citationHtml = assertDefined(
-          span.element,
-          `Citation placeholder ${span.id} ("${span.citationId}") is missing its source element.`,
-        ).outerHTML;
-        registry.warnings.push({
-          kind: "unsupported-structure",
-          message: `Citation "${span.citationId}" was not found in the registry during reconstruction; used a live DOM read instead.`,
-          citationId: span.citationId,
-        });
-      }
-
-      html = html.split(soloToken(span.id)).join(citationHtml);
-      continue;
-    }
-
-    const wrapElement = assertDefined(
-      span.element,
-      `Placeholder ${span.id} (<${span.tag}>) is missing its source element.`,
-    );
-    const attrs = [...wrapElement.attributes]
-      .map((attr) => `${attr.name}="${escapeAttr(attr.value)}"`)
-      .join(" ");
-    const openTag = attrs ? `<${span.tag} ${attrs}>` : `<${span.tag}>`;
-    html = html.split(openToken(span.id)).join(openTag);
-    html = html.split(closeToken(span.id)).join(`</${span.tag}>`);
-  }
-
-  return html;
-}
-
-function escapeAttr(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
-}
-
-function escapeHtmlExceptTokens(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+  const document =
+    placeholders.find((span) => span.element)?.element?.ownerDocument ??
+    new DOMParser().parseFromString("<html></html>", "text/html");
+  const container = document.createElement("div");
+  container.appendChild(
+    reconstructFragment(document, translatedText, placeholders, registry),
+  );
+  return container.innerHTML;
 }

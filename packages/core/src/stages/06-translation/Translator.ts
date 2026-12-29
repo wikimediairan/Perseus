@@ -96,6 +96,20 @@ export class LLMTranslator implements Translator {
   ): Promise<TranslatedChunk> {
     const { signal, timeoutMs, resume, checkpoint } = options;
     const accepted = new Map<string, TranslatedUnit>();
+    // Opaque structures are excluded during extraction. Guard against the
+    // provider echoing ordinary prose, while allowing names and short labels.
+    const problem = (source: string, translated: string) => {
+      const structural = segmentProblem(source, translated);
+      if (structural) return structural;
+      const plain = source.replace(/⟪[*/]?\d+⟫/g, "").trim();
+      if (
+        plain === translated.replace(/⟪[*/]?\d+⟫/g, "").trim() &&
+        (plain.match(/\b[a-z]{2,}\b/g)?.length ?? 0) >= 3
+      ) {
+        return "Translate the copied source prose.";
+      }
+      return null;
+    };
     const usageEntries: (TranslationUsage | undefined)[] = [];
     const snapshot = (): TranslatedChunk => ({
       id: chunk.id,
@@ -135,7 +149,7 @@ export class LLMTranslator implements Translator {
           !unit ||
           accepted.has(saved.nodeId) ||
           unit.sourceText !== saved.sourceText ||
-          segmentProblem(unit.sourceText, saved.translatedText)
+          problem(unit.sourceText, saved.translatedText)
         ) {
           throw new PerseusError("InputError", "Invalid saved translation.");
         }
@@ -162,7 +176,11 @@ export class LLMTranslator implements Translator {
         );
         try {
           const parsed = parseChunkTranslation(chunk, response);
-          for (const unit of parsed.units) accepted.set(unit.nodeId, unit);
+          for (const unit of parsed.units) {
+            if (problem(unit.sourceText, unit.translatedText))
+              rejected.set(unit.nodeId, unit.translatedText);
+            else accepted.set(unit.nodeId, unit);
+          }
           for (const [id, text] of parsed.rejected) rejected.set(id, text);
           break;
         } catch (error) {
@@ -195,7 +213,7 @@ export class LLMTranslator implements Translator {
       // corrective pass after an invalid translation, including the batch.
       const attempts = previous ? 1 : 2;
       for (let attempt = 0; attempt < attempts; attempt++) {
-        const reason = segmentProblem(unit.sourceText, previous);
+        const reason = problem(unit.sourceText, previous);
         const repair =
           previous &&
           !/\[\[\s*(?:PERSEUS|SEGMENT)\b/i.test(previous) &&
@@ -217,7 +235,7 @@ export class LLMTranslator implements Translator {
               })
             : unit.sourceText,
         );
-        if (!segmentProblem(unit.sourceText, text)) {
+        if (!problem(unit.sourceText, text)) {
           accepted.set(unit.nodeId, { ...unit, translatedText: text });
         }
         if (accepted.size < chunk.units.length) await checkpoint?.(snapshot());

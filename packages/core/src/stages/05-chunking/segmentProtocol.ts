@@ -82,6 +82,19 @@ function parseSegmentedText(responseText: string): Map<number, string> {
 
 const TOKEN = /⟪(\*|\/)?(\d+)⟫/g;
 
+function markerParents(text: string): Map<string, string | undefined> {
+  const parents = new Map<string, string | undefined>();
+  const stack: string[] = [];
+  for (const [token, kind, id] of text.matchAll(TOKEN)) {
+    if (kind === "/") stack.pop();
+    else {
+      parents.set(token, stack.at(-1));
+      if (!kind) stack.push(id);
+    }
+  }
+  return parents;
+}
+
 export function segmentProblem(source: string, text: string): string | null {
   if (!text.trim()) return "The segment is missing, empty or ambiguous.";
   if (/\[\[\s*(?:PERSEUS|SEGMENT)\b/i.test(text))
@@ -108,7 +121,24 @@ export function segmentProblem(source: string, text: string): string | null {
   for (const [token, left] of required) {
     if (left) return `Missing protected marker ${token}.`;
   }
-  return stack.length ? "Unclosed protected marker." : null;
+  if (stack.length) return "Unclosed protected marker.";
+  const parents = markerParents(source);
+  for (const [token, parent] of markerParents(text)) {
+    if (parents.get(token) !== parent)
+      return "Changed protected marker nesting.";
+  }
+  const labels = new Map(
+    Array.from(text.matchAll(/⟪(\d+)⟫([^⟪]*)⟪\/\1⟫/g), ([, id, label]) => [
+      id,
+      label,
+    ]),
+  );
+  for (const [, id, original] of source.matchAll(/⟪(\d+)⟫([^⟪]+)⟪\/\1⟫/g)) {
+    if (/\p{L}/u.test(original) && !/\p{L}/u.test(labels.get(id) ?? "")) {
+      return "Missing text inside a protected span.";
+    }
+  }
+  return null;
 }
 
 export function validateIndividualSegmentTranslation(

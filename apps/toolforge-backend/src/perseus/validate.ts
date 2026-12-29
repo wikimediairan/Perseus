@@ -1,4 +1,5 @@
 import { segmentProblem } from "@perseus/core";
+import { DOMParser } from "linkedom";
 import type {
   ChunkPlan,
   TargetWikiCode,
@@ -80,6 +81,7 @@ interface ReferenceInventory extends ReferenceKindCounts {
   unknown: number;
   byName: Map<string, ReferenceKindCounts>;
   malformed: boolean;
+  bodies: Map<string, string[]>;
 }
 
 function emptyReferenceInventory(): ReferenceInventory {
@@ -91,6 +93,7 @@ function emptyReferenceInventory(): ReferenceInventory {
     unknown: 0,
     byName: new Map(),
     malformed: false,
+    bodies: new Map(),
   };
 }
 
@@ -177,6 +180,20 @@ function sourceReferenceInventory(
       typeof data.body?.html === "string" || typeof data.body?.id === "string";
 
     if (isDefinition) {
+      const body =
+        typeof data.body?.html === "string"
+          ? data.body.html
+          : root.ownerDocument.getElementById(String(data.body?.id))?.innerHTML;
+      if (!body?.trim())
+        throw new ApiError(
+          422,
+          "OUTPUT_STRUCTURE_LOSS",
+          "A source citation has no usable body.",
+        );
+      const key = referenceKey(name ?? "", group);
+      const definitions = inventory.bodies.get(key) ?? [];
+      definitions.push(body);
+      inventory.bodies.set(key, definitions);
       inventory.definitions++;
       if (name === null) {
         inventory.anonymousDefinitions++;
@@ -211,22 +228,35 @@ function generatedReferenceInventory(wikitext: string): ReferenceInventory {
   const inventory = emptyReferenceInventory();
   const openingTag = /<ref\b((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
 
+  let end = 0;
   for (const match of wikitext.matchAll(openingTag)) {
     const fullTag = match[0];
     const attributes = match[1] ?? "";
     const name = wikitextAttribute(attributes, "name");
     const group = wikitextAttribute(attributes, "group");
     const isUsage = /\/\s*>$/.test(fullTag);
+    if (match.index < end) inventory.malformed = true;
 
     inventory.total++;
     if (isUsage) {
       if (name === null) {
         inventory.unknown++;
+        inventory.malformed = true;
       } else {
         inventory.usages++;
         incrementNamedReference(inventory, name, group, "usages");
       }
     } else {
+      const start = match.index + fullTag.length;
+      const closing = /<\/ref\s*>/i.exec(wikitext.slice(start));
+      const body = closing ? wikitext.slice(start, start + closing.index) : "";
+      if (!body.replace(/<!--[\s\S]*?-->/g, "").trim())
+        inventory.malformed = true;
+      end = start + (closing?.index ?? 0);
+      const key = referenceKey(name ?? "", group);
+      const definitions = inventory.bodies.get(key) ?? [];
+      definitions.push(body);
+      inventory.bodies.set(key, definitions);
       inventory.definitions++;
       if (name === null) {
         inventory.anonymousDefinitions++;
@@ -237,7 +267,7 @@ function generatedReferenceInventory(wikitext: string): ReferenceInventory {
   }
 
   const closingTags = (wikitext.match(/<\/ref\s*>/gi) ?? []).length;
-  inventory.malformed = closingTags !== inventory.definitions;
+  inventory.malformed ||= closingTags !== inventory.definitions;
   return inventory;
 }
 
@@ -273,7 +303,7 @@ function assertReferencesPreserved(
     );
   }
 
-  if (generated.malformed) {
+  if (generated.malformed || source.unknown) {
     throw new ApiError(
       422,
       "OUTPUT_STRUCTURE_LOSS",
@@ -310,6 +340,84 @@ function assertReferencesPreserved(
       );
     }
   }
+  for (const [key, definitions] of source.bodies) {
+    const candidates = [...(generated.bodies.get(key) ?? [])];
+    for (const body of definitions) {
+      const index = candidates.findIndex((candidate) =>
+        preservesCitation(body, candidate),
+      );
+      if (index < 0)
+        throw new ApiError(
+          422,
+          "OUTPUT_STRUCTURE_LOSS",
+          "The generated wikitext changed a citation body.",
+        );
+      candidates.splice(index, 1);
+    }
+  }
+}
+
+function preservesCitation(html: string, wikitext: string): boolean {
+  const fragment = new DOMParser().parseFromString(
+    `<div id="body">${html}</div>`,
+    "text/html",
+  );
+  const body = fragment.getElementById("body");
+  if (!body) return false;
+  const output = normalizedWords(
+    wikitext.replace(/&(?:nbsp|ndash|mdash);|&#160;|&#xA0;/gi, " "),
+  );
+  let hasTemplate = false;
+  for (const el of body.querySelectorAll('[typeof~="mw:Transclusion"]')) {
+    const raw = el.getAttribute("data-mw");
+    if (!raw) return false;
+    let data: {
+      parts?: {
+        template?: {
+          target?: { wt?: string };
+          params?: Record<string, { wt?: string }>;
+        };
+      }[];
+    };
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+    for (const { template } of data.parts ?? []) {
+      if (!template?.target?.wt) continue;
+      hasTemplate = true;
+      const name = normalizedWords(template.target.wt);
+      if (!output.includes(name)) return false;
+      for (const [key, param] of Object.entries(template.params ?? {})) {
+        if (
+          /(?:url|doi|isbn|issn|pmid|access-date|archive-date)$/i.test(key) &&
+          param.wt?.trim() &&
+          !wikitext.includes(param.wt.trim())
+        )
+          return false;
+        const value = normalizedWords(
+          (param.wt ?? "").replace(
+            /&(?:nbsp|ndash|mdash);|&#160;|&#xA0;/gi,
+            " ",
+          ),
+        );
+        if (value && !output.includes(value)) return false;
+      }
+    }
+  }
+  if (hasTemplate) return true;
+  for (const a of body.querySelectorAll('a[rel~="mw:ExtLink"][href]')) {
+    if (!wikitext.includes(a.getAttribute("href") ?? "")) return false;
+  }
+  for (const el of body.querySelectorAll("style,link,script")) el.remove();
+  const plain = normalizedWords(body.textContent ?? "");
+  const rendered = wikitext
+    .replace(/<[^>]*>/g, "")
+    .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, "$1")
+    .replace(/\[https?:\/\/[^\s\]]+\s+([^\]]+)\]/g, "$1")
+    .replace(/&nbsp;|&#160;|&#xA0;/gi, " ");
+  return !!plain && normalizedWords(rendered).includes(plain);
 }
 
 export function validateOutputCoverage(
@@ -349,18 +457,47 @@ export function validateGeneratedStructure(
   targetWiki: TargetWikiCode,
   requireReferencesList = false,
 ): void {
-  const outsideTemplate = (element: Element): boolean =>
-    !element.closest('[typeof*="mw:Transclusion"]');
+  const templateIds = new Set(
+    Array.from(
+      root.querySelectorAll('[typeof~="mw:Transclusion"][about]'),
+      (el) => el.getAttribute("about"),
+    ),
+  );
+  const outsideTemplate = (element: Element): boolean => {
+    for (
+      let el: Element | null = element;
+      el && el !== root;
+      el = el.parentElement
+    ) {
+      if (
+        el.matches('[typeof~="mw:Transclusion"]') ||
+        templateIds.has(el.getAttribute("about"))
+      )
+        return false;
+    }
+    return true;
+  };
   const count = (selector: string): number =>
     Array.from(root.querySelectorAll(selector)).filter(outsideTemplate).length;
   const sourceRefs = sourceReferenceInventory(root, outsideTemplate);
   const source = {
-    referenceLists: count('[typeof~="mw:Extension/references"]'),
+    referenceLists: Array.from(
+      root.querySelectorAll('[typeof~="mw:Extension/references"]'),
+    ).filter(
+      (el) =>
+        outsideTemplate(el) &&
+        (!el.hasAttribute("data-mw") ||
+          !!el.querySelector(".mw-reference-text")),
+    ).length,
     tables: count("table"),
-    templates: root.querySelectorAll('[typeof*="mw:Transclusion"]').length,
+    templates: Array.from(
+      root.querySelectorAll('[typeof~="mw:Transclusion"]'),
+    ).filter((el) => outsideTemplate(el.parentElement ?? root)).length,
     links: count('a[rel~="mw:WikiLink"]'),
   };
-  const output = wikitext.replace(/<!--[\s\S]*?-->/g, "");
+  const output = wikitext
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<(nowiki|pre)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
   const headingLevels = Array.from(root.querySelectorAll("h1,h2,h3,h4,h5,h6"))
     .filter(outsideTemplate)
     .map((h) => Number(h.tagName.slice(1)));
@@ -415,15 +552,49 @@ export function validateGeneratedStructure(
     }
   }
 
+  const normalizeLink = (target: string) =>
+    target.replaceAll("_", " ").trim().normalize("NFC");
+  const links = new Map<string, number>();
+  for (const [, target] of output.matchAll(/\[\[([^|\]]+)(?:\||\]\])/g)) {
+    if (!target) continue;
+    const key = normalizeLink(target);
+    links.set(key, (links.get(key) ?? 0) + 1);
+  }
+  for (const link of root.querySelectorAll('a[rel~="mw:WikiLink"][href]')) {
+    if (
+      !outsideTemplate(link) ||
+      link.closest(
+        '[typeof~="mw:Extension/ref"],[typeof~="mw:Extension/references"]',
+      )
+    )
+      continue;
+    const href = link.getAttribute("href") ?? "";
+    if (!href.startsWith("./")) continue;
+    const key = normalizeLink(decodeURIComponent(href.slice(2)));
+    const count = links.get(key) ?? 0;
+    if (!count)
+      throw new ApiError(
+        422,
+        "OUTPUT_STRUCTURE_LOSS",
+        "The generated wikitext changed a protected link target.",
+      );
+    links.set(key, count - 1);
+  }
+
   const expectedTemplates = new Map<string, number>();
   for (const element of root.querySelectorAll('[typeof*="mw:Transclusion"]')) {
+    if (!outsideTemplate(element.parentElement ?? root)) continue;
     const raw = element.getAttribute("data-mw");
     if (!raw) continue;
     let data: { parts?: { template?: { target?: { wt?: string } } }[] };
     try {
       data = JSON.parse(raw);
     } catch {
-      continue;
+      throw new ApiError(
+        422,
+        "OUTPUT_STRUCTURE_LOSS",
+        "Invalid protected template metadata.",
+      );
     }
     for (const part of data.parts ?? []) {
       const name = part.template?.target?.wt;

@@ -157,9 +157,60 @@ describe("validateFinalWikitext", () => {
 });
 
 describe("validateGeneratedStructure", () => {
+  it.each([
+    "<ref />",
+    "<ref>  </ref>",
+    "<ref><!--empty--></ref>",
+    "<ref>Another book</ref>",
+    "<ref>{{cite book|title=Original|url=https://wrong.example}}</ref>",
+  ])(
+    "rejects a damaged reference even with unchanged marker counts: %s",
+    (result) => {
+      const doc = new DOMParser().parseFromString(
+        '<div id="root"><sup typeof="mw:Extension/ref"></sup></div>',
+        "text/html",
+      );
+      const template = doc.createElement("span", {});
+      template.setAttribute("typeof", "mw:Transclusion");
+      template.setAttribute(
+        "data-mw",
+        JSON.stringify({
+          parts: [
+            {
+              template: {
+                target: { wt: "cite book" },
+                params: {
+                  title: { wt: "Original" },
+                  url: { wt: "https://source.example/?a=1&b=2" },
+                },
+              },
+            },
+          ],
+        }),
+      );
+      doc
+        .querySelector("sup")
+        ?.setAttribute(
+          "data-mw",
+          JSON.stringify({ attrs: {}, body: { html: template.outerHTML } }),
+        );
+      const root = doc.getElementById("root") as unknown as Element;
+      expect(() => validateGeneratedStructure(root, result, "tg")).toThrow(
+        /refs|citation body/,
+      );
+      expect(() =>
+        validateGeneratedStructure(
+          root,
+          "<ref>{{cite book|title=Original|url=https://source.example/?a=1&b=2}}</ref>",
+          "tg",
+        ),
+      ).not.toThrow();
+    },
+  );
+
   const root = new DOMParser()
     .parseFromString(
-      `<div id="root"><p><a rel="mw:WikiLink" href="./Sun">Sun</a><sup typeof="mw:Extension/ref"></sup></p><table><tr><td>Cell</td></tr></table><span typeof="mw:Transclusion"></span></div>`,
+      `<div id="root"><p><a rel="mw:WikiLink" href="./Sun">Sun</a><sup typeof="mw:Extension/ref" data-mw='{"name":"ref","attrs":{},"body":{"html":"Source"}}'></sup></p><table><tr><td>Cell</td></tr></table><span typeof="mw:Transclusion"></span></div>`,
       "text/html",
     )
     .getElementById("root") as unknown as Element;
@@ -172,6 +223,16 @@ describe("validateGeneratedStructure", () => {
         "fa",
       ),
     ).not.toThrow();
+  });
+
+  it("rejects a changed target even when link and text counts match", () => {
+    expect(() =>
+      validateGeneratedStructure(
+        root,
+        "{{ترجمه با کمک مدل‌های بزرگ زبانی}}\n[[Moon|Sun]]<ref>Source</ref>\n{|\n| Cell\n|}\n{{Infobox}}",
+        "fa",
+      ),
+    ).toThrow(/link target/);
   });
 
   it.each([

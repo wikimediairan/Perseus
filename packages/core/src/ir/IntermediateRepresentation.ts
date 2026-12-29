@@ -12,6 +12,7 @@ export interface PlaceholderSpan {
   id: number;
   tag: string;
   element?: Element;
+  siblings?: Element[];
   verbatimHtml?: string;
   citationId?: CitationId;
   verbatim?: boolean;

@@ -25,7 +25,7 @@ const config: AppConfig = {
     scope: "",
   },
   openRouterApiKey: "test",
-  model: "google/gemini-2.5-flash",
+  model: "google/gemini-3.5-flash-lite",
   userAgent: "Perseus Test/0.1",
   jobRetentionHours: 24,
   jobMetadataRetentionDays: 30,
