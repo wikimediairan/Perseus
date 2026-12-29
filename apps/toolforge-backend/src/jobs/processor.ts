@@ -11,16 +11,18 @@ import {
   assemble,
   createTranslator,
   prepareSelectedArticle,
-  translate,
 } from "../perseus/flow.js";
 import {
   validateFinalWikitext,
   validateTranslatedChunk,
 } from "../perseus/validate.js";
+import { budgetStops } from "../quota.js";
 import { ApiError, isApiError } from "../util/errors.js";
 import { JobLogger } from "../util/jobLogger.js";
 import { addHours } from "../util/time.js";
 import { domainFromWiki } from "../wikimedia/client.js";
+
+import { meterChunk } from "./meteredProvider.js";
 
 const MAX_EVENT_MESSAGE = 1000;
 
@@ -89,6 +91,7 @@ function isRetryable(error: unknown): boolean {
   if (isApiError(error)) {
     if (
       error.code === "MODEL_NOT_ALLOWED" ||
+      error.code === "REQUEST_LIMIT" ||
       error.code === "PROVIDER_CONFIGURATION_ERROR" ||
       error.code === "JOB_STALE"
     ) {
@@ -101,6 +104,7 @@ function isRetryable(error: unknown): boolean {
   const retryable = (error as { context?: { retryable?: boolean } } | null)
     ?.context?.retryable;
   if (retryable === false) return false;
+  if (category === "ChunkIdentityError") return false;
   if (category === "ConfigurationError" || category === "InputError") {
     return false;
   }
@@ -142,37 +146,49 @@ function samePlan(stored: ChunkRecord[], planned: ChunkPlan[]): boolean {
   return true;
 }
 
-function toCoreChunk(plan: ChunkPlan): Chunk {
-  return {
-    id: plan.id,
-    units: plan.units.map((unit) => ({
-      nodeId: unit.nodeId,
-      sourceText: unit.sourceText,
-    })),
-  };
-}
-
-function translatedRecord(
-  chunk: Chunk,
-  translated: {
-    units: {
-      nodeId: string;
-      sourceText: string;
-      translatedText: string;
-    }[];
-    usage?: {
-      promptTokens: number;
-      completionTokens: number;
-      totalTokens: number;
-      cost?: number;
-    };
-  },
-): TranslatedChunkRecord {
-  return {
-    id: chunk.id,
-    units: translated.units,
-    usage: translated.usage,
-  };
+function assembleTranslations(
+  plans: ChunkPlan[],
+  records: ChunkRecord[],
+  keepSource: boolean,
+) {
+  const fallbackIds: string[] = [];
+  const translations = plans.map((plan, index) => {
+    const record = records[index];
+    if (
+      !record ||
+      record.chunkId !== plan.id ||
+      (!keepSource && record.status !== "translated") ||
+      record.status === "translating"
+    ) {
+      throw new ApiError(
+        409,
+        "TRANSLATION_INCOMPLETE",
+        "Missing or unfinished chunk.",
+      );
+    }
+    const accepted = new Map(
+      (record.translated ?? []).map((unit) => [unit.nodeId, unit]),
+    );
+    const units = plan.units.map((unit) => {
+      const saved = accepted.get(unit.nodeId);
+      if (saved) return saved;
+      if (!keepSource || record.status === "translated") {
+        throw new ApiError(
+          409,
+          "TRANSLATION_INCOMPLETE",
+          "A translated unit is missing.",
+        );
+      }
+      fallbackIds.push(unit.nodeId);
+      return { ...unit, translatedText: unit.sourceText };
+    });
+    return validateTranslatedChunk(plan, {
+      id: plan.id,
+      units,
+      usage: record.usage ?? undefined,
+    });
+  });
+  return { translations, fallbackIds };
 }
 
 async function isCancellationRequested(
@@ -204,6 +220,8 @@ export async function processJob(
   config: AppConfig,
   job: JobRecord,
 ): Promise<void> {
+  // Preserve the explicit, no-model operation across a worker restart.
+  const keepSource = job.stage === "finalizing_partial";
   const claimOwner = job.leaseOwner;
   if (!claimOwner) {
     throw new Error("A job must be claimed before processing.");
@@ -261,13 +279,14 @@ export async function processJob(
       "JOB_STARTED",
       "Preparing the selected article.",
     );
-    requireClaim(
-      await store.updateJob(
-        job.id,
-        { stage: "parsing", progress: 2 },
-        claimOwner,
-      ),
-    );
+    if (!keepSource)
+      requireClaim(
+        await store.updateJob(
+          job.id,
+          { stage: "parsing", progress: 2 },
+          claimOwner,
+        ),
+      );
 
     const prepared = await prepareSelectedArticle(
       config,
@@ -282,7 +301,7 @@ export async function processJob(
     const planned = chunkPlan(prepared.chunks);
     const stored = await store.getChunks(job.id);
 
-    if (stored.length === 0) {
+    if (stored.length === 0 && !keepSource) {
       requireClaim(await store.saveChunkPlan(job.id, claimOwner, planned));
     } else if (!samePlan(stored, planned)) {
       throw new ApiError(
@@ -300,187 +319,229 @@ export async function processJob(
       0,
     );
 
-    requireClaim(
-      await store.updateJob(
-        job.id,
-        {
-          stage: "translating",
-          progress: 5,
-          totalChunks,
-          totalUnits,
-          completedChunks: 0,
-          failedChunks: 0,
-        },
-        claimOwner,
-      ),
-    );
+    let stop: ApiError | undefined;
+    if (!keepSource) {
+      requireClaim(
+        await store.updateJob(
+          job.id,
+          {
+            stage: "translating",
+            progress: 5,
+            totalChunks,
+            totalUnits,
+            completedChunks: current.filter(
+              (item) => item.status === "translated",
+            ).length,
+            failedChunks: 0,
+          },
+          claimOwner,
+        ),
+      );
 
-    const translator = createTranslator(
-      config,
-      job.targetWiki,
-      logger.forStage("translation"),
-    );
+      const translator = createTranslator(
+        config,
+        job.targetWiki,
+        logger.forStage("translation"),
+      );
 
-    const maxAttempts = config.chunkRetries + 1;
+      const maxAttempts = config.chunkRetries + 1;
 
-    for (let index = 0; index < chunks.length; index++) {
-      if (keeper.lost) return;
-      if (await isCancellationRequested(store, job)) {
-        await cancelJob(store, job, claimOwner, logger);
-        return;
-      }
-
-      const chunk = chunks[index];
-      const plannedChunk = planned[index];
-      if (!chunk || !plannedChunk) {
-        throw new ApiError(
-          409,
-          "CHUNK_PLAN_MISMATCH",
-          `Chunk ${index + 1} is missing from the in-memory plan.`,
-        );
-      }
-      const existing = current.find((item) => item.chunkId === chunk.id);
-      if (!existing) {
-        throw new ApiError(
-          409,
-          "CHUNK_PLAN_MISMATCH",
-          `Chunk ${chunk.id} is missing from the persisted plan.`,
-        );
-      }
-      if (existing.status === "translated") continue;
-
-      let lastError: unknown = null;
-      let saved = false;
-
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      for (let index = 0; index < chunks.length; index++) {
         if (keeper.lost) return;
         if (await isCancellationRequested(store, job)) {
           await cancelJob(store, job, claimOwner, logger);
           return;
         }
 
-        try {
-          requireClaim(
-            await store.markChunkTranslating(job.id, claimOwner, chunk.id),
+        const chunk = chunks[index];
+        const plannedChunk = planned[index];
+        if (!chunk || !plannedChunk) {
+          throw new ApiError(
+            409,
+            "CHUNK_PLAN_MISMATCH",
+            `Chunk ${index + 1} is missing from the in-memory plan.`,
           );
-          const result = await translate(
-            translator,
-            toCoreChunk(plannedChunk),
-            {
-              signal: abortController.signal,
-              timeoutMs: config.aiRequestTimeoutMs,
-            },
+        }
+        const existing = current.find((item) => item.chunkId === chunk.id);
+        if (!existing) {
+          throw new ApiError(
+            409,
+            "CHUNK_PLAN_MISMATCH",
+            `Chunk ${chunk.id} is missing from the persisted plan.`,
           );
-          const record = translatedRecord(chunk, result);
-          validateTranslatedChunk(plannedChunk, record);
-          requireClaim(
-            await store.saveChunkTranslation(
-              job.id,
-              claimOwner,
-              chunk.id,
-              record,
-              attempt,
-            ),
-          );
-          await store.appendEvent(
-            job.id,
-            "info",
-            "CHUNK_TRANSLATED",
-            `Chunk ${index + 1} of ${totalChunks} translated.`,
-            { chunkId: chunk.id, attempt },
-          );
-          saved = true;
-          break;
-        } catch (error) {
-          if (error instanceof ClaimLost) throw error;
-          if (keeper.lost || abortController.signal.aborted) {
-            if (await isCancellationRequested(store, job)) {
-              await cancelJob(store, job, claimOwner, logger);
+        }
+        if (existing.status === "translated") continue;
+
+        let resume: TranslatedChunkRecord | undefined = existing.translated
+          ? {
+              id: chunk.id,
+              units: existing.translated,
+              usage: existing.usage ?? undefined,
             }
+          : undefined;
+        const meter = meterChunk(store.ledger, config, {
+          userId: job.userId,
+          jobId: job.id,
+          chunkId: chunk.id,
+          claimOwner,
+        });
+        let saved = false;
+        // All model calls share one budget across transport and format retries.
+        let requestsLeft = maxAttempts;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          if (keeper.lost) return;
+          if (await isCancellationRequested(store, job)) {
+            await cancelJob(store, job, claimOwner, logger);
             return;
           }
-          lastError = error;
-          const retryable = isRetryable(error);
-          const willRetry = retryable && attempt < maxAttempts;
 
-          if (willRetry) {
+          try {
+            requireClaim(
+              await store.markChunkTranslating(job.id, claimOwner, chunk.id),
+            );
+            const record = await translator.translateChunk(chunk, {
+              signal: abortController.signal,
+              timeoutMs: config.aiRequestTimeoutMs,
+              dispatch: meter.dispatch,
+              beforeRequest: () => {
+                if (!requestsLeft) {
+                  throw new ApiError(
+                    409,
+                    "REQUEST_LIMIT",
+                    "Chunk request limit reached.",
+                  );
+                }
+                requestsLeft--;
+              },
+              resume,
+              checkpoint: async (progress) => {
+                const added =
+                  progress.units.length > (resume?.units.length ?? 0);
+                requireClaim(
+                  await store.saveChunkTranslation(
+                    job.id,
+                    claimOwner,
+                    chunk.id,
+                    progress,
+                    existing.attempts + attempt,
+                    true,
+                  ),
+                );
+                resume = progress;
+                await meter.finish(added);
+              },
+            });
+            validateTranslatedChunk(plannedChunk, record);
+            requireClaim(
+              await store.saveChunkTranslation(
+                job.id,
+                claimOwner,
+                chunk.id,
+                record,
+                existing.attempts + attempt,
+              ),
+            );
+            saved = true;
+            await meter.finish(true, true);
             await store.appendEvent(
               job.id,
-              "warn",
-              "CHUNK_RETRY",
-              `Chunk ${index + 1} failed; retrying.`,
+              "info",
+              "CHUNK_TRANSLATED",
+              `Chunk ${index + 1} of ${totalChunks} translated.`,
+              { chunkId: chunk.id, attempt },
+            );
+            break;
+          } catch (failure) {
+            let error = failure;
+            try {
+              await meter.finish(false);
+            } catch (settlementError) {
+              error = settlementError;
+            }
+            if (isApiError(error) && budgetStops.includes(error.code))
+              stop = error;
+            if (saved) break; // A logging failure must never resubmit a committed translation.
+            if (error instanceof ClaimLost) throw error;
+            if (keeper.lost || abortController.signal.aborted) {
+              if (await isCancellationRequested(store, job)) {
+                await cancelJob(store, job, claimOwner, logger);
+              }
+              return;
+            }
+            const retryable = !stop && isRetryable(error);
+            const willRetry =
+              retryable && requestsLeft > 0 && attempt < maxAttempts;
+
+            if (willRetry) {
+              await store.appendEvent(
+                job.id,
+                "warn",
+                "CHUNK_RETRY",
+                `Chunk ${index + 1} failed; retrying.`,
+                {
+                  chunkId: chunk.id,
+                  attempt,
+                  error: errorMessage(error).slice(0, 300),
+                },
+              );
+              await sleep(Math.min(8000, 500 * 2 ** (attempt - 1)));
+              continue;
+            }
+
+            requireClaim(
+              await store.markChunkFailed(
+                job.id,
+                claimOwner,
+                chunk.id,
+                errorMessage(error),
+                existing.attempts + attempt,
+              ),
+            );
+            await store.appendEvent(
+              job.id,
+              "error",
+              "CHUNK_FAILED",
+              `Chunk ${index + 1} failed after ${attempt} attempt(s).`,
               {
                 chunkId: chunk.id,
-                attempt,
                 error: errorMessage(error).slice(0, 300),
+                retryable,
               },
             );
-            await sleep(Math.min(8000, 500 * 2 ** (attempt - 1)));
-            continue;
+            break;
           }
-
-          requireClaim(
-            await store.markChunkFailed(
-              job.id,
-              claimOwner,
-              chunk.id,
-              errorMessage(error),
-              attempt,
-            ),
-          );
-          await store.appendEvent(
-            job.id,
-            "error",
-            "CHUNK_FAILED",
-            `Chunk ${index + 1} failed after ${attempt} attempt(s).`,
-            {
-              chunkId: chunk.id,
-              error: errorMessage(error).slice(0, 300),
-              retryable,
-            },
-          );
-          break;
         }
-      }
 
-      if (!saved && !lastError) {
+        const refreshed = await store.getChunks(job.id);
+        const completed = refreshed.filter(
+          (item) => item.status === "translated",
+        ).length;
+        const failed = refreshed.filter(
+          (item) => item.status === "failed",
+        ).length;
+        const translatedUnits = refreshed.reduce(
+          (sum, item) => sum + (item.translated?.length ?? 0),
+          0,
+        );
+
         requireClaim(
-          await store.markChunkFailed(
+          await store.updateJob(
             job.id,
+            {
+              completedChunks: completed,
+              failedChunks: failed,
+              translatedUnits,
+              progress:
+                totalChunks === 0
+                  ? 5
+                  : Math.round(5 + (90 * translatedUnits) / totalUnits),
+            },
             claimOwner,
-            chunk.id,
-            "Unknown translation failure",
-            maxAttempts,
           ),
         );
+        if (stop && translatedUnits < totalUnits) break;
       }
-
-      const refreshed = await store.getChunks(job.id);
-      const completed = refreshed.filter(
-        (item) => item.status === "translated",
-      ).length;
-      const failed = refreshed.filter(
-        (item) => item.status === "failed",
-      ).length;
-      const translatedUnits = refreshed
-        .filter((item) => item.status === "translated")
-        .reduce((sum, item) => sum + (item.translated?.length ?? 0), 0);
-
-      requireClaim(
-        await store.updateJob(
-          job.id,
-          {
-            completedChunks: completed,
-            failedChunks: failed,
-            translatedUnits,
-            progress:
-              totalChunks === 0
-                ? 5
-                : Math.round(5 + (90 * (completed + failed)) / totalChunks),
-          },
-          claimOwner,
-        ),
-      );
     }
 
     if (keeper.lost) return;
@@ -491,26 +552,21 @@ export async function processJob(
 
     const finalChunks = await store.getChunks(job.id);
     const failedChunks = finalChunks.filter((item) => item.status === "failed");
-    const completedChunks = finalChunks.filter(
-      (item) => item.status === "translated",
-    ).length;
-
-    if (failedChunks.length > 0) {
-      const message = `${failedChunks.length} chunk(s) failed. Use retry to process only the failed chunks.`;
+    if (
+      !keepSource &&
+      (failedChunks.length > 0 ||
+        (stop && finalChunks.some((c) => c.status !== "translated")))
+    ) {
+      const message =
+        stop?.message ??
+        `${failedChunks.length} chunk(s) failed. Use retry to process only the failed chunks.`;
       requireClaim(
         await store.updateJob(
           job.id,
           {
             status: "failed",
             stage: "failed",
-            progress: Math.min(
-              95,
-              Math.round(
-                5 +
-                  (90 * (completedChunks + failedChunks.length)) / totalChunks,
-              ),
-            ),
-            errorCode: "CHUNKS_FAILED",
+            errorCode: stop?.code ?? "CHUNKS_FAILED",
             errorMessage: message,
             completedAt: new Date().toISOString(),
             expiresAt: addHours(
@@ -533,29 +589,38 @@ export async function processJob(
       return;
     }
 
-    requireClaim(
-      await store.updateJob(
-        job.id,
-        { stage: "generating", progress: 97 },
-        claimOwner,
-      ),
-    );
+    if (!keepSource)
+      requireClaim(
+        await store.updateJob(
+          job.id,
+          { stage: "generating", progress: 97 },
+          claimOwner,
+        ),
+      );
     await store.appendEvent(
       job.id,
       "info",
       "GENERATING",
-      "All chunks translated; generating wikitext.",
+      keepSource
+        ? "Generating a partial draft with untranslated source text."
+        : "Generating wikitext.",
     );
 
-    const translations = finalChunks
-      .filter(
-        (item) => item.status === "translated" && item.translated !== null,
-      )
-      .map((item) => ({
-        id: item.chunkId,
-        units: item.translated ?? [],
-        usage: item.usage ?? undefined,
-      }));
+    const { translations, fallbackIds } = assembleTranslations(
+      planned,
+      finalChunks,
+      keepSource,
+    );
+    if (
+      keepSource &&
+      (!fallbackIds.length || fallbackIds.length >= totalUnits)
+    ) {
+      throw new ApiError(
+        409,
+        "PARTIAL_UNAVAILABLE",
+        "No usable partial translation.",
+      );
+    }
 
     const wikitext = validateFinalWikitext(
       await assemble(
@@ -582,10 +647,14 @@ export async function processJob(
         job.id,
         {
           status: "completed",
-          stage: "completed",
-          progress: 100,
+          stage: keepSource ? "partial" : "completed",
+          progress: keepSource
+            ? Math.floor((100 * (totalUnits - fallbackIds.length)) / totalUnits)
+            : 100,
           resultWikitext: wikitext,
           resultMeta: {
+            quality: keepSource ? "partial" : "complete",
+            fallbackIds,
             model: config.model,
             targetWiki: job.targetWiki,
             source: {
@@ -614,8 +683,10 @@ export async function processJob(
     await store.appendEvent(
       job.id,
       "info",
-      "JOB_COMPLETED",
-      "Wikitext is ready. The human review step is outside Perseus.",
+      keepSource ? "PARTIAL_READY" : "JOB_COMPLETED",
+      keepSource
+        ? "Partial draft prepared with source-language text."
+        : "Wikitext is ready for human review.",
     );
     await logger.flush();
   } catch (error) {
@@ -629,7 +700,11 @@ export async function processJob(
     }
 
     const message = errorMessage(error).slice(0, 1000);
-    const code = isApiError(error) ? error.code : "JOB_FAILED";
+    const code = keepSource
+      ? "PARTIAL_GENERATION_FAILED"
+      : isApiError(error)
+        ? error.code
+        : "JOB_FAILED";
     const failed = await store.updateJob(
       job.id,
       {

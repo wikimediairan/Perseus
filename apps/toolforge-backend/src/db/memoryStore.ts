@@ -11,8 +11,10 @@ import type {
   TranslatedChunkRecord,
   UserRecord,
 } from "../domain/types.js";
+import { partialErrors } from "../quota.js";
 import { ApiError } from "../util/errors.js";
 import { newId } from "../util/ids.js";
+import { MemoryLedger } from "./quota.js";
 import type { CreateJobInput, Store, UpdateJobPatch } from "./store.js";
 
 function copy<T>(value: T): T {
@@ -48,6 +50,14 @@ export class MemoryStore implements Store {
   private readonly chunks = new Map<string, ChunkRecord[]>();
   private readonly events = new Map<string, JobEventRecord[]>();
   private nextEventId = 1;
+  readonly ledger = new MemoryLedger(
+    (call) =>
+      this.ownsClaim(call.jobId, call.claimOwner) &&
+      this.jobs.get(call.jobId)?.userId === call.userId &&
+      !!this.chunks
+        .get(call.jobId)
+        ?.some((c) => c.chunkId === call.chunkId && c.status === "translating"),
+  );
 
   private ownsClaim(jobId: string, claimOwner: string): boolean {
     const job = this.jobs.get(jobId);
@@ -537,13 +547,14 @@ export class MemoryStore implements Store {
     chunkId: string,
     translated: TranslatedChunkRecord,
     attempts: number,
+    checkpoint = false,
   ): Promise<boolean> {
     if (!this.ownsClaim(jobId, claimOwner)) return false;
     const chunk = this.chunks
       .get(jobId)
       ?.find((item) => item.chunkId === chunkId);
-    if (!chunk || chunk.status !== "translating") return false;
-    chunk.status = "translated";
+    if (chunk?.status !== "translating") return false;
+    chunk.status = checkpoint ? "translating" : "translated";
     chunk.translated = copy(translated.units);
     chunk.usage = translated.usage ? copy(translated.usage) : null;
     chunk.attempts = attempts;
@@ -563,7 +574,7 @@ export class MemoryStore implements Store {
     const chunk = this.chunks
       .get(jobId)
       ?.find((item) => item.chunkId === chunkId);
-    if (!chunk || chunk.status !== "translating") return false;
+    if (chunk?.status !== "translating") return false;
     chunk.status = "failed";
     chunk.lastError = message;
     chunk.attempts = attempts;
@@ -571,29 +582,41 @@ export class MemoryStore implements Store {
     return true;
   }
 
-  async resetFailedChunks(jobId: string): Promise<number> {
+  async resetFailedChunks(jobId: string, keepSource = false): Promise<number> {
+    const current = this.jobs.get(jobId);
+    if (
+      current?.status !== "failed" ||
+      !current.expiresAt ||
+      Date.parse(current.expiresAt) <= Date.now() ||
+      (keepSource &&
+        (!partialErrors.includes(current.errorCode ?? "") ||
+          current.translatedUnits <= 0 ||
+          current.translatedUnits >= current.totalUnits))
+    ) {
+      throw new ApiError(
+        409,
+        "JOB_NOT_RETRYABLE",
+        "The job changed. Refresh its status.",
+      );
+    }
     const chunks = this.chunks.get(jobId) ?? [];
     let reset = 0;
     for (const chunk of chunks) {
-      if (chunk.status === "failed") {
+      if (!keepSource && chunk.status === "failed") {
         chunk.status = "pending";
         chunk.lastError = null;
         chunk.updatedAt = new Date().toISOString();
         reset++;
       }
     }
-    const job = this.jobs.get(jobId);
-    if (job) {
-      job.status = "queued";
-      job.stage = "retrying";
-      job.progress = 5;
-      job.errorCode = null;
-      job.errorMessage = null;
-      job.completedAt = null;
-      job.expiresAt = null;
-      job.leaseOwner = null;
-      job.leaseExpiresAt = null;
-    }
+    current.status = "queued";
+    current.stage = keepSource ? "finalizing_partial" : "retrying";
+    current.errorCode = null;
+    current.errorMessage = null;
+    current.completedAt = null;
+    current.expiresAt = null;
+    current.leaseOwner = null;
+    current.leaseExpiresAt = null;
     return reset;
   }
 

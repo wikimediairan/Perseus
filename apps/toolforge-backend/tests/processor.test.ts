@@ -1,3 +1,4 @@
+import { defaults } from "../src/quota.js";
 import "./../src/runtime/dom.js";
 
 import { describe, expect, it, vi } from "vitest";
@@ -162,6 +163,31 @@ describe("job processor", () => {
     const completed = await store.getJob(job.id);
     expect(completed?.status).toBe("completed");
     expect(completed?.progress).toBe(100);
+    expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
+      spent: 20,
+      reserved: 0,
+      available: defaults.dailyTokens - 20,
+    });
+    const [call] = [...store.ledger.calls.values()];
+    expect(call?.outcome).toMatchObject({
+      status: "accepted",
+      usage: { cost: 0.0001 },
+    });
+    expect(
+      JSON.parse(
+        String(
+          fetchMock.mock.calls.find((args) =>
+            String(args[0]).includes("openrouter.ai"),
+          )?.[1]?.body,
+        ),
+      ),
+    ).toMatchObject({
+      max_tokens: call?.call.outputLimit,
+      provider: {
+        require_parameters: true,
+        max_price: { prompt: 1, completion: 5, request: 0 },
+      },
+    });
     expect(completed?.resultWikitext).toContain("== منابع ==");
     expect(completed?.resultWikitext).not.toMatch(/⟪|\[\[PERSEUS/);
 
@@ -196,6 +222,109 @@ describe("job processor", () => {
     expect(failed?.status).toBe("failed");
     expect(failed?.errorCode).toBe("OUTPUT_CONTENT_LOSS");
     expect(failed?.resultWikitext).toBeNull();
+  });
+
+  it("keeps a charged chunk and untouched pending chunks available for free finalization", async () => {
+    const store = new MemoryStore();
+    const user = await store.upsertUser("92", "Budget");
+    const paragraphs = ["Apple", "Banana", "Cherry"].map((word) =>
+      `${word} `.repeat(320).trim(),
+    );
+    const job = await store.createJob({
+      userId: user.id,
+      source,
+      targetWiki: "fa",
+      selection: { lead: true, sections: {} },
+      sections: [],
+      sourceHtml: paragraphs.map((text) => `<p>${text}</p>`).join(""),
+      replaceExisting: false,
+    });
+    const first = await store.claimNextJob("quota", 60);
+    if (!first) throw new Error("Missing claim");
+    const fetchMock = mockFetch(paragraphs.join("\n"));
+    vi.stubGlobal("fetch", fetchMock);
+    // Choose a quota that covers the first call but cannot reserve the longer second chunk.
+    const reserve = store.ledger.reserve.bind(store.ledger);
+    let initial = 0;
+    vi.spyOn(store.ledger, "reserve").mockImplementation((call, policy) => {
+      initial ||= call.tokens;
+      return reserve(call, { ...policy, dailyTokens: initial });
+    });
+    try {
+      await processJob(store, config, first);
+      expect(await store.getJob(job.id)).toMatchObject({
+        status: "failed",
+        completedChunks: 1,
+        totalChunks: 3,
+        errorCode: "TOKEN_QUOTA_EXHAUSTED",
+      });
+      expect((await store.getChunks(job.id)).map((c) => c.status)).toEqual([
+        "translated",
+        "failed",
+        "pending",
+      ]);
+      await store.resetFailedChunks(job.id, true);
+      const next = await store.claimNextJob("finalize", 60);
+      if (!next) throw new Error("Missing claim");
+      await processJob(
+        store,
+        {
+          ...config,
+          quota: { ...defaults, dailyTokens: 0, dailyCostMicros: 0 },
+        },
+        next,
+      );
+      expect(await store.getJob(job.id)).toMatchObject({
+        status: "completed",
+        resultMeta: { quality: "partial" },
+      });
+      expect(
+        fetchMock.mock.calls.filter(([url]) =>
+          String(url).includes("openrouter.ai"),
+        ),
+      ).toHaveLength(1);
+      expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
+        spent: 20,
+        reserved: 0,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("stops automatic calls on an uncertain provider failure without user debit", async () => {
+    const store = new MemoryStore();
+    const user = await store.upsertUser("94", "Transport");
+    const job = await store.createJob({
+      userId: user.id,
+      source,
+      targetWiki: "fa",
+      selection: { lead: true, sections: {} },
+      sections: [],
+      sourceHtml: "<p>Hello.</p>",
+      replaceExisting: false,
+    });
+    const first = await store.claimNextJob("quota", 60);
+    if (!first) throw new Error("Missing claim");
+    const fetchMock = vi.fn().mockRejectedValue(new Error("network"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await processJob(store, config, first);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(await store.getJob(job.id)).toMatchObject({
+        status: "failed",
+        errorCode: "PROVIDER_UNCERTAIN",
+      });
+      expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
+        spent: 0,
+        reserved: 0,
+      });
+      expect([...store.ledger.calls.values()][0]?.outcome?.status).toBe(
+        "unknown",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("aborts an in-flight provider call when the user cancels", async () => {
@@ -235,6 +364,13 @@ describe("job processor", () => {
       vi.unstubAllGlobals();
     }
     expect(providerStarted).toBe(true);
+    expect([...store.ledger.calls.values()][0]?.outcome?.status).toBe(
+      "unknown",
+    );
+    expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
+      reserved: 0,
+      spent: 0,
+    });
     expect((await store.getJob(job.id))?.status).toBe("cancelled");
   });
 
@@ -276,6 +412,9 @@ describe("job processor", () => {
       events: await store.listEvents(job.id, 0, 100),
     });
     expect(stored).not.toContain("secret article content");
+    expect([...store.ledger.calls.values()][0]?.outcome?.status).toBe(
+      "rejected",
+    );
   });
 
   it("does not repeat a whole chunk after two invalid individual responses", async () => {
@@ -330,4 +469,166 @@ describe("job processor", () => {
     expect(events.some((event) => event.code === "CHUNK_RETRY")).toBe(false);
     expect(JSON.stringify(events)).not.toContain("Hello world.");
   });
+});
+
+describe("durable segment recovery", () => {
+  it("limits model calls across missing units while checkpointing each successful repair", async () => {
+    const store = new MemoryStore();
+    const user = await store.upsertUser("64", "Budget");
+    const job = await store.createJob({
+      userId: user.id,
+      source,
+      targetWiki: "fa",
+      selection: { lead: true, sections: {} },
+      sections: [],
+      sourceHtml: "<p>First</p><p>Second</p><p>Third</p>",
+      replaceExisting: false,
+    });
+    const claimed = await store.claimNextJob("budget", 60);
+    if (!claimed) throw new Error("Missing claim");
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      const input = JSON.parse(String(init.body)).messages[1].content;
+      requests.push(input);
+      const content =
+        requests.length === 1
+          ? `${input.split("\n")[0]}\n[[SEGMENT 1]]\nاولی`
+          : "دومی";
+      return Response.json({ choices: [{ message: { content } }] });
+    });
+    try {
+      await processJob(store, { ...config, chunkRetries: 1 }, claimed);
+      expect(requests).toEqual([expect.stringContaining("First"), "Second"]);
+      expect(await store.getJob(job.id)).toMatchObject({
+        status: "failed",
+        translatedUnits: 2,
+        totalUnits: 3,
+      });
+      expect((await store.getChunks(job.id))[0]?.translated).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it.each(["retry", "finalize", "broken-output", "budget"])(
+    "preserves successful units during %s",
+    async (mode) => {
+      const store = new MemoryStore();
+      const user = await store.upsertUser("62", "Recovery");
+      const job = await store.createJob({
+        userId: user.id,
+        source,
+        targetWiki: "fa",
+        selection: { lead: true, sections: {} },
+        sections: [],
+        sourceHtml: "<p>First sentence.</p><p>Second sentence.</p>",
+        replaceExisting: false,
+      });
+      let secondRun = false;
+      const calls: string[] = [];
+      vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+        if (url.includes("openrouter.ai")) {
+          const input = JSON.parse(String(init.body)).messages[1].content;
+          calls.push(input);
+          const content = secondRun
+            ? "دومی"
+            : input.startsWith("[[PERSEUS")
+              ? input.split("\n")[0] +
+                "\n[[SEGMENT 1]]\nاولی\n[[SEGMENT 2]]\n⟪*99⟫"
+              : "⟪*99⟫";
+          return Response.json({
+            choices: [{ message: { content } }],
+            usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 },
+          });
+        }
+        if (!url.includes("transform/html/to/wikitext"))
+          throw new Error("unexpected request");
+        const html = JSON.parse(String(init.body)).html;
+        expect(html).toContain("اولی");
+        expect(html).toContain(mode === "retry" ? "دومی" : "Second sentence.");
+        return new Response(
+          mode === "broken-output"
+            ? "اولی"
+            : mode === "retry"
+              ? "اولی دومی"
+              : "اولی Second sentence.",
+        );
+      });
+      try {
+        const first = await store.claimNextJob("first", 60);
+        if (!first) throw new Error("no job");
+        // Simulate the shared budget being spent between batch and repair.
+        if (mode === "budget") {
+          const reserve = store.ledger.reserve.bind(store.ledger);
+          vi.spyOn(store.ledger, "reserve").mockImplementation((call, policy) =>
+            reserve(
+              call,
+              call.kind === "repair"
+                ? { ...policy, dailyCostMicros: 0 }
+                : policy,
+            ),
+          );
+        }
+        await processJob(store, config, first);
+        const blocked = mode === "budget";
+        if (blocked)
+          expect((await store.getJob(job.id))?.errorCode).toBe(
+            "SERVICE_BUDGET_EXHAUSTED",
+          );
+        expect(calls).toHaveLength(blocked ? 1 : 2);
+        if (!blocked) expect(calls[1]).not.toContain("First sentence.");
+        expect(await store.getJob(job.id)).toMatchObject({
+          status: "failed",
+          translatedUnits: 1,
+          failedChunks: 1,
+        });
+        const [partial] = await store.getChunks(job.id);
+        expect(partial?.translated).toHaveLength(1);
+        expect(partial?.usage?.totalTokens).toBe(blocked ? 3 : 6);
+        expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
+          spent: 0,
+          reserved: 0,
+        });
+        expect(
+          [...store.ledger.calls.values()].map((entry) => entry.call.kind),
+        ).toEqual(blocked ? ["chunk"] : ["chunk", "repair"]);
+        secondRun = true;
+        await store.resetFailedChunks(job.id, mode !== "retry");
+        const next = await store.claimNextJob("next", 60);
+        if (!next) throw new Error("no job");
+        await processJob(store, config, next);
+        const result = await store.getJob(job.id);
+        expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
+          spent: mode === "retry" ? 3 : 0,
+          reserved: 0,
+        });
+        if (mode === "retry") {
+          expect(calls.slice(2)).toEqual(["Second sentence."]);
+          expect(result).toMatchObject({
+            status: "completed",
+            resultMeta: { quality: "complete" },
+          });
+          expect((await store.getChunks(job.id))[0]?.usage?.totalTokens).toBe(
+            9,
+          );
+        } else {
+          expect(calls).toHaveLength(blocked ? 1 : 2);
+          if (mode === "broken-output") {
+            expect(result).toMatchObject({
+              status: "failed",
+              resultWikitext: null,
+              errorCode: "PARTIAL_GENERATION_FAILED",
+            });
+          } else {
+            expect(result).toMatchObject({
+              status: "completed",
+              resultMeta: { quality: "partial", fallbackIds: ["text-2"] },
+            });
+            expect(result?.resultWikitext).toContain("Second sentence.");
+          }
+        }
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });

@@ -14,6 +14,7 @@ import type {
   TranslatedChunkRecord,
   UserRecord,
 } from "../domain/types.js";
+import type { Ledger } from "../quota.js";
 
 export interface CreateJobInput {
   userId: string;
@@ -49,6 +50,7 @@ export interface UpdateJobPatch {
 }
 
 export interface Store {
+  readonly ledger: Ledger;
   init(): Promise<void>;
 
   upsertUser(wikimediaUserId: string, username: string): Promise<UserRecord>;
@@ -125,6 +127,7 @@ export interface Store {
     chunkId: string,
     translated: TranslatedChunkRecord,
     attempts: number,
+    checkpoint?: boolean,
   ): Promise<boolean>;
   markChunkFailed(
     jobId: string,
@@ -133,7 +136,7 @@ export interface Store {
     message: string,
     attempts: number,
   ): Promise<boolean>;
-  resetFailedChunks(jobId: string): Promise<number>;
+  resetFailedChunks(jobId: string, keepSource?: boolean): Promise<number>;
 
   appendEvent(
     jobId: string,

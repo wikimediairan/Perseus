@@ -92,6 +92,33 @@ async function fetchWithRetry(
   );
 }
 
+// Cache only public revision HTML for editing a selection. Metadata, quota and
+// permissions are never cached. Job creation always loads a fresh snapshot.
+export class PreviewHtmlCache {
+  private readonly entries = new Map<
+    string,
+    { html: string; expires: number }
+  >();
+  get(page: SourcePage) {
+    const key = `${page.wiki}:${page.revisionId}`;
+    const entry = this.entries.get(key);
+    if (entry && entry.expires > Date.now()) return entry.html;
+    this.entries.delete(key);
+    return undefined;
+  }
+  remember(page: SourcePage, html: string) {
+    if (!html || Buffer.byteLength(html) > 2_000_000) return;
+    if (this.entries.size >= 8) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest) this.entries.delete(oldest);
+    }
+    this.entries.set(`${page.wiki}:${page.revisionId}`, {
+      html,
+      expires: Date.now() + 60_000,
+    });
+  }
+}
+
 export interface LoadedSource {
   page: SourcePage;
   html: string;
@@ -103,6 +130,7 @@ export async function loadSource(
   wiki: string,
   title: string,
   requestedRevisionId?: number,
+  previewCache?: PreviewHtmlCache,
 ): Promise<LoadedSource> {
   const domain = domainFromWiki(wiki);
   const params = new URLSearchParams({
@@ -186,6 +214,10 @@ export async function loadSource(
     };
   }
 
+  const cached = previewCache?.get(sourcePage);
+  if (cached !== undefined)
+    return { page: sourcePage, html: cached, sections: buildSections(cached) };
+
   const htmlResponse = await fetchWithRetry(
     `https://${domain}/w/rest.php/v1/revision/${revisionId}/html`,
     {
@@ -208,6 +240,7 @@ export async function loadSource(
   }
 
   const bodyHtml = extractBodyHtml(fullHtml);
+  previewCache?.remember(sourcePage, bodyHtml);
 
   return {
     page: sourcePage,

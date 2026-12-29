@@ -6,6 +6,7 @@ import {
   DomMerger,
   getTargetWiki,
   type IntermediateRepresentation,
+  isWikimediaProvider,
   LLMTranslator,
   type Logger,
   SizeBoundedChunker,
@@ -103,11 +104,7 @@ export async function planSelectedArticle(
   };
 }
 
-export function createTranslator(
-  config: AppConfig,
-  targetWiki: TargetWikiCode,
-  logger: Logger,
-): LLMTranslator {
+export function assertModelAllowed(config: AppConfig) {
   if (!(WIKIMEDIA_MODELS as readonly string[]).includes(config.model)) {
     throw new ApiError(
       500,
@@ -115,14 +112,20 @@ export function createTranslator(
       `The configured model "${config.model}" is not in the Perseus allow-list.`,
     );
   }
-
+}
+export function createTranslator(
+  config: AppConfig,
+  targetWiki: TargetWikiCode,
+  logger: Logger,
+): LLMTranslator {
+  assertModelAllowed(config);
   const provider = createProvider({
     kind: "openrouter",
     model: config.model,
     apiKey: config.openRouterApiKey,
   });
 
-  if (provider.kind === "wikimedia") {
+  if (isWikimediaProvider(provider)) {
     throw new ApiError(
       500,
       "PROVIDER_CONFIGURATION_ERROR",
@@ -130,27 +133,12 @@ export function createTranslator(
     );
   }
 
-  // createProvider's return type is a union even when the config is narrowed;
-  // this branch is the text-provider path.
-  const textProvider = provider as Extract<
-    typeof provider,
-    { kind: "openrouter" | "9router" }
-  >;
-
   return new LLMTranslator(
-    textProvider,
+    provider,
     new DefaultPromptManager(),
     getTargetWiki(targetWiki),
     logger,
   );
-}
-
-export async function translate(
-  translator: LLMTranslator,
-  chunk: Chunk,
-  options?: { signal?: AbortSignal; timeoutMs?: number },
-): Promise<TranslatedChunk> {
-  return translator.translateChunk(chunk, options);
 }
 
 export async function assemble(

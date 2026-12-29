@@ -31,6 +31,7 @@ async function main(): Promise<void> {
     if (now - lastExpirySweep > 10 * 60_000) {
       lastExpirySweep = now;
       try {
+        await store.ledger.sweep(config.jobMetadataRetentionDays);
         const expired = await store.expireJobs(new Date());
         if (expired > 0) {
           console.log(`[perseus-worker] expired ${expired} job(s)`);

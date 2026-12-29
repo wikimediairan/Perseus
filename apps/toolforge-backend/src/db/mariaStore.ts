@@ -17,8 +17,10 @@ import type {
   TranslatedChunkRecord,
   UserRecord,
 } from "../domain/types.js";
+import { partialErrors } from "../quota.js";
 import { ApiError } from "../util/errors.js";
 import { newId } from "../util/ids.js";
+import { MariaLedger } from "./quota.js";
 import type { CreateJobInput, Store, UpdateJobPatch } from "./store.js";
 
 interface UserRow extends RowDataPacket {
@@ -226,6 +228,7 @@ function mapEvent(row: EventRow): JobEventRecord {
 
 export class MariaStore implements Store {
   private readonly pool: Pool;
+  readonly ledger: MariaLedger;
 
   constructor(config: AppConfig) {
     this.pool = mysql.createPool({
@@ -243,6 +246,7 @@ export class MariaStore implements Store {
       timezone: "Z",
       supportBigNumbers: true,
     });
+    this.ledger = new MariaLedger(this.pool);
   }
 
   async init(): Promise<void> {
@@ -942,15 +946,17 @@ export class MariaStore implements Store {
     chunkId: string,
     translated: TranslatedChunkRecord,
     attempts: number,
+    checkpoint = false,
   ): Promise<boolean> {
     const [result] = await this.pool.execute<ResultSetHeader>(
       `UPDATE job_chunks c JOIN jobs j ON j.id = c.job_id
-       SET c.status = 'translated', c.translated_json = ?, c.usage_json = ?,
+       SET c.status = ?, c.translated_json = ?, c.usage_json = ?,
            c.attempts = ?, c.last_error = NULL, c.updated_at = NOW(3)
        WHERE c.job_id = ? AND c.chunk_id = ? AND c.status = 'translating'
          AND j.lease_owner = ? AND j.lease_expires_at > NOW(3)
          AND j.status = 'running' AND j.cancel_requested_at IS NULL`,
       [
+        checkpoint ? "translating" : "translated",
         JSON.stringify(translated.units),
         translated.usage ? JSON.stringify(translated.usage) : null,
         attempts,
@@ -981,27 +987,40 @@ export class MariaStore implements Store {
     return result.affectedRows > 0;
   }
 
-  async resetFailedChunks(jobId: string): Promise<number> {
+  async resetFailedChunks(jobId: string, keepSource = false): Promise<number> {
     const connection = await this.pool.getConnection();
     try {
       await connection.beginTransaction();
-      const [result] = await connection.execute<ResultSetHeader>(
-        `UPDATE job_chunks
-         SET status = 'pending', last_error = NULL, updated_at = NOW(3)
-         WHERE job_id = ? AND status = 'failed'`,
-        [jobId],
+      const [queued] = await connection.execute<ResultSetHeader>(
+        `UPDATE jobs SET status = 'queued', stage = ?, error_code = NULL, error_message = NULL,
+          completed_at = NULL, expires_at = NULL, lease_owner = NULL, lease_expires_at = NULL
+         WHERE id = ? AND status = 'failed' AND expires_at > NOW(3)
+          AND (? = 0 OR (error_code IN (${partialErrors.map(() => "?").join(",")})
+            AND translated_units > 0 AND translated_units < total_units))`,
+        [
+          keepSource ? "finalizing_partial" : "retrying",
+          jobId,
+          Number(keepSource),
+          ...partialErrors,
+        ],
       );
-      await connection.execute(
-        `UPDATE jobs
-         SET status = 'queued', stage = 'retrying', progress = 5,
-             error_code = NULL, error_message = NULL,
-             completed_at = NULL, expires_at = NULL,
-             lease_owner = NULL, lease_expires_at = NULL
-         WHERE id = ?`,
-        [jobId],
-      );
+      if (!queued.affectedRows)
+        throw new ApiError(
+          409,
+          "JOB_NOT_RETRYABLE",
+          "The job changed. Refresh its status.",
+        );
+      let count = 0;
+      if (!keepSource) {
+        const [result] = await connection.execute<ResultSetHeader>(
+          `UPDATE job_chunks SET status = 'pending', last_error = NULL, updated_at = NOW(3)
+           WHERE job_id = ? AND status = 'failed'`,
+          [jobId],
+        );
+        count = result.affectedRows;
+      }
       await connection.commit();
-      return result.affectedRows;
+      return count;
     } catch (error) {
       await connection.rollback();
       throw error;

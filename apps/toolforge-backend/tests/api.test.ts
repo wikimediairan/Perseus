@@ -4,6 +4,7 @@ import type { AppConfig } from "../src/config.js";
 import { MemoryStore } from "../src/db/memoryStore.js";
 import type { SourcePage } from "../src/domain/types.js";
 import { createApp } from "../src/http/app.js";
+import { defaults } from "../src/quota.js";
 import { sha256 } from "../src/util/ids.js";
 
 const config: AppConfig = {
@@ -74,6 +75,36 @@ function bearer(token: string): HeadersInit {
 }
 
 describe("API auth and ownership", () => {
+  it("shows only the current account balance and refuses creation before fetching the article", async () => {
+    const { store, token } = await fixture();
+    const app = createApp({
+      store,
+      config: { ...config, quota: { ...defaults, dailyTokens: 0 } },
+    });
+    const me = await app.request("/v1/me", { headers: bearer(token) });
+    expect(await me.json()).toMatchObject({
+      quota: {
+        limit: 0,
+        available: 0,
+        spent: 0,
+        reserved: 0,
+        serviceAvailable: true,
+      },
+    });
+    const response = await app.request("/v1/jobs", {
+      method: "POST",
+      headers: { ...bearer(token), "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: { wiki: "enwiki", title: "Bibimbap", revisionId: 101 },
+        targetWiki: "fa",
+      }),
+    });
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({
+      error: { code: "TOKEN_QUOTA_EXHAUSTED" },
+    });
+  });
+
   it("serves health without auth", async () => {
     const { app } = await fixture();
     const response = await app.request("/v1/health");
@@ -331,4 +362,69 @@ describe("job API", () => {
     });
     expect(response.status).toBe(409);
   });
+});
+
+it("only lets the owner explicitly finalize a recoverable partial job once", async () => {
+  const { app, store, user, token } = await fixture();
+  const job = await store.createJob({
+    userId: user.id,
+    source,
+    targetWiki: "fa",
+    selection: { lead: true, sections: {} },
+    sections: [],
+    sourceHtml: "<p>Text</p>",
+    replaceExisting: false,
+  });
+  const path = `/v1/jobs/${job.id}/finalize`;
+  const exhausted = createApp({
+    store,
+    config: {
+      ...config,
+      quota: { ...defaults, dailyTokens: 0, dailyCostMicros: 0 },
+    },
+  });
+  const request = () =>
+    exhausted.request(path, { method: "POST", headers: bearer(token) });
+  expect((await request()).status).toBe(409);
+  await store.updateJob(job.id, {
+    status: "failed",
+    errorCode: "CHUNKS_FAILED",
+    totalUnits: 3,
+    translatedUnits: 0,
+    expiresAt: new Date(Date.now() + 60000).toISOString(),
+  });
+  expect((await request()).status).toBe(409);
+  await store.updateJob(job.id, {
+    translatedUnits: 2,
+    errorCode: "TOKEN_QUOTA_EXHAUSTED",
+  });
+  expect(
+    (
+      await exhausted.request(`/v1/jobs/${job.id}/retry`, {
+        method: "POST",
+        headers: bearer(token),
+      })
+    ).status,
+  ).toBe(429);
+  expect((await app.request(path, { method: "POST" })).status).toBe(401);
+  const other = await store.upsertUser("99", "Other");
+  await store.createSession(
+    other.id,
+    sha256("other-token"),
+    new Date(Date.now() + 3600000),
+  );
+  expect(
+    (
+      await app.request(path, {
+        method: "POST",
+        headers: bearer("other-token"),
+      })
+    ).status,
+  ).toBe(404);
+  const response = await request();
+  expect(response.status).toBe(202);
+  expect(await response.json()).toMatchObject({
+    job: { stage: "finalizing_partial", outputAvailable: false },
+  });
+  expect((await request()).status).toBe(409);
 });

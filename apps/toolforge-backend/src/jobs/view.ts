@@ -4,6 +4,7 @@ import type {
   SectionNode,
   SectionSelection,
 } from "../domain/types.js";
+import { partialErrors } from "../quota.js";
 
 export function toJobView(job: JobRecord): JobView {
   const outputAvailable =
@@ -41,6 +42,18 @@ export function toJobView(job: JobRecord): JobView {
     expiresAt: job.expiresAt,
     cancelRequested: Boolean(job.cancelRequestedAt),
     outputAvailable,
+    canFinalizePartial:
+      job.status === "failed" &&
+      !!job.expiresAt &&
+      Date.parse(job.expiresAt) > Date.now() &&
+      partialErrors.includes(job.errorCode ?? "") &&
+      job.translatedUnits > 0 &&
+      job.translatedUnits < job.totalUnits,
+    outputQuality: !outputAvailable
+      ? "none"
+      : job.resultMeta?.quality === "partial"
+        ? "partial"
+        : "complete",
   };
 }
 

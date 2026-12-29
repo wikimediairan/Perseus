@@ -209,9 +209,12 @@ export interface JobView {
   expiresAt: string | null;
   cancelRequested: boolean;
   outputAvailable: boolean;
+  canFinalizePartial: boolean;
+  outputQuality: "none" | "partial" | "complete";
 }
 
 export interface OutputView {
+  outputQuality: "partial" | "complete";
   jobId: string;
   wikitext: string;
   filename: "article.wiki";

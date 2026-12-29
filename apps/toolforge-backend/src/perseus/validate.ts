@@ -1,12 +1,11 @@
+import { segmentProblem } from "@perseus/core";
 import type {
   ChunkPlan,
   TargetWikiCode,
   TranslatedChunkRecord,
-  WorkUnit,
 } from "../domain/types.js";
 import { ApiError } from "../util/errors.js";
 
-const TOKEN_PATTERN = /⟪(\*|\/)?(\d+)⟫/g;
 const REF_SELECTOR = '[typeof~="mw:Extension/ref"]';
 const REFERENCE_LIST_TEMPLATES: Record<TargetWikiCode, ReadonlySet<string>> = {
   fa: new Set(["پانویس"]),
@@ -48,112 +47,6 @@ export function hasGeneratedReferenceList(
   targetWiki: TargetWikiCode,
 ): boolean {
   return countGeneratedReferenceLists(wikitext, targetWiki) > 0;
-}
-
-interface TokenCounts {
-  counts: Map<string, number>;
-}
-
-function tokenCounts(text: string): TokenCounts {
-  const counts = new Map<string, number>();
-
-  for (const match of text.matchAll(TOKEN_PATTERN)) {
-    const marker = match[1];
-    const id = match[2];
-    if (!id) continue;
-    const signature =
-      marker === "*"
-        ? `solo:${id}`
-        : marker === "/"
-          ? `close:${id}`
-          : `open:${id}`;
-    counts.set(signature, (counts.get(signature) ?? 0) + 1);
-  }
-
-  return { counts };
-}
-
-function assertNoRawTokenArtifacts(text: string, unit: WorkUnit): void {
-  const tokenCount = [...text.matchAll(TOKEN_PATTERN)].length;
-  const openCount = (text.match(/⟪/g) ?? []).length;
-  const closeCount = (text.match(/⟫/g) ?? []).length;
-
-  if (tokenCount !== openCount || tokenCount !== closeCount) {
-    throw new ApiError(
-      422,
-      "TRANSLATION_INVALID",
-      `Translated unit ${unit.nodeId} contains a malformed protected marker.`,
-      { nodeId: unit.nodeId },
-    );
-  }
-}
-
-function assertTokensMatch(source: WorkUnit, translated: string): void {
-  const sourceCounts = tokenCounts(source.sourceText);
-  const translatedCounts = tokenCounts(translated);
-
-  if (sourceCounts.counts.size !== translatedCounts.counts.size) {
-    throw new ApiError(
-      422,
-      "TRANSLATION_INVALID",
-      `Translated unit ${source.nodeId} changed the set of protected markers.`,
-      { nodeId: source.nodeId },
-    );
-  }
-
-  for (const [signature, count] of sourceCounts.counts) {
-    if ((translatedCounts.counts.get(signature) ?? 0) !== count) {
-      throw new ApiError(
-        422,
-        "TRANSLATION_INVALID",
-        `Translated unit ${source.nodeId} changed protected marker "${signature}".`,
-        { nodeId: source.nodeId, signature },
-      );
-    }
-  }
-
-  const openIds = [...sourceCounts.counts.keys()]
-    .filter((signature) => signature.startsWith("open:"))
-    .map((signature) => signature.slice("open:".length));
-
-  for (const id of openIds) {
-    const openIndex = translated.indexOf(`⟪${id}⟫`);
-    const closeIndex = translated.indexOf(`⟪/${id}⟫`);
-    if (openIndex === -1 || closeIndex === -1 || openIndex >= closeIndex) {
-      throw new ApiError(
-        422,
-        "TRANSLATION_INVALID",
-        `Translated unit ${source.nodeId} has an invalid open/close order for marker ${id}.`,
-        { nodeId: source.nodeId, markerId: id },
-      );
-    }
-  }
-
-  const stack: string[] = [];
-  for (const marker of translated.matchAll(TOKEN_PATTERN)) {
-    const id = marker[2];
-    if (!id || marker[1] === "*") continue;
-    if (marker[1] === "/") {
-      if (stack.pop() !== id) {
-        throw new ApiError(
-          422,
-          "TRANSLATION_INVALID",
-          `Translated unit ${source.nodeId} has crossed protected markers.`,
-          { nodeId: source.nodeId },
-        );
-      }
-    } else {
-      stack.push(id);
-    }
-  }
-  if (stack.length > 0) {
-    throw new ApiError(
-      422,
-      "TRANSLATION_INVALID",
-      `Translated unit ${source.nodeId} has unclosed protected markers.`,
-      { nodeId: source.nodeId },
-    );
-  }
 }
 
 function normalizedWords(text: string): string {
@@ -599,24 +492,6 @@ export function validateTranslatedChunk(
       );
     }
 
-    if (!unit.translatedText.trim()) {
-      throw new ApiError(
-        422,
-        "TRANSLATION_INVALID",
-        `The translator returned an empty translation for ${sourceUnit.nodeId}.`,
-        { nodeId: sourceUnit.nodeId },
-      );
-    }
-
-    if (/\[\[PERSEUS\b|\[\[SEGMENT\b/i.test(unit.translatedText)) {
-      throw new ApiError(
-        422,
-        "TRANSLATION_INVALID",
-        `The translator leaked Perseus protocol markers into ${sourceUnit.nodeId}.`,
-        { nodeId: sourceUnit.nodeId },
-      );
-    }
-
     if (unit.sourceText !== sourceUnit.sourceText) {
       throw new ApiError(
         422,
@@ -626,8 +501,14 @@ export function validateTranslatedChunk(
       );
     }
 
-    assertNoRawTokenArtifacts(unit.translatedText, sourceUnit);
-    assertTokensMatch(sourceUnit, unit.translatedText);
+    const problem = segmentProblem(sourceUnit.sourceText, unit.translatedText);
+    if (problem)
+      throw new ApiError(
+        422,
+        "TRANSLATION_INVALID",
+        `Translated unit ${unit.nodeId}: ${problem}`,
+        { nodeId: unit.nodeId },
+      );
   }
 
   for (const unit of translated.units) {

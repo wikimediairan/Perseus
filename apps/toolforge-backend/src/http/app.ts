@@ -1,3 +1,4 @@
+import "../runtime/dom.js";
 import { type Context, Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -28,12 +29,19 @@ import {
   normalizeSelection,
   toJobView,
 } from "../jobs/view.js";
-import { selectSections } from "../perseus/sections.js";
+import { estimateTranslation } from "../perseus/estimate.js";
+import { assertModelAllowed, planSelectedArticle } from "../perseus/flow.js";
+import { defaults, requireCredit } from "../quota.js";
 import { ApiError, isApiError } from "../util/errors.js";
 import { newId, newToken, sha256 } from "../util/ids.js";
+import { JobLogger } from "../util/jobLogger.js";
 import { RateLimiter } from "../util/rateLimit.js";
 import { addMinutes } from "../util/time.js";
-import { inspectSource, loadSource } from "../wikimedia/client.js";
+import {
+  inspectSource,
+  loadSource,
+  PreviewHtmlCache,
+} from "../wikimedia/client.js";
 
 interface AppEnv {
   Variables: {
@@ -67,6 +75,7 @@ const createJobSchema = z.object({
   targetWiki: targetWikiSchema,
   selection: sectionSelectionSchema.optional(),
   replaceExisting: z.boolean().default(false),
+  acceptQuotaRisk: z.boolean().default(false),
 });
 const tokenSchema = z.object({ code: z.string().min(1).max(200) });
 
@@ -161,6 +170,7 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
   const { config, store } = deps;
   const app = new Hono<AppEnv>();
   const generalLimiter = new RateLimiter();
+  const previewCache = new PreviewHtmlCache();
   const jobLimiter = new RateLimiter();
   const authLimiter = new RateLimiter();
 
@@ -344,6 +354,7 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
     return c.json({
       user: { id: user.id, username: user.username },
       activeJob: active ? toJobView(active) : null,
+      quota: await store.ledger.balance(user.id, config.quota ?? defaults),
     });
   });
 
@@ -378,7 +389,8 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
       targetWiki,
     );
 
-    const { html: _html, ...publicInspection } = inspection;
+    const { html, ...publicInspection } = inspection;
+    previewCache.remember(inspection.page, html);
 
     return c.json({
       ...publicInspection,
@@ -390,62 +402,19 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
     });
   });
 
-  app.post("/v1/jobs", async (c) => {
-    const user = c.get("user");
-    const body = await parseBody(c, createJobSchema);
+  async function quoteSelection(
+    userId: string,
+    body: z.infer<typeof createJobSchema>,
+    cache?: PreviewHtmlCache,
+  ) {
     const wiki = assertSourceWiki(body.source.wiki);
-
-    if (!jobLimiter.check(`create:${user.id}`, 5, 10 * 60_000)) {
-      throw new ApiError(
-        429,
-        "RATE_LIMITED",
-        "Too many job creation attempts. Try again shortly.",
-      );
-    }
-
-    const active = await store.getActiveJob(user.id);
-    if (active) {
-      throw new ApiError(
-        409,
-        "ACTIVE_JOB_EXISTS",
-        "You already have an active translation job.",
-        { job: toJobView(active) },
-      );
-    }
-
-    const existing = await store.findRestorableJob(
-      user.id,
-      wiki,
-      body.source.title,
-      body.targetWiki,
-    );
-    if (existing && !body.replaceExisting) {
-      throw new ApiError(
-        409,
-        "RESULT_EXISTS",
-        "A previous result or job exists for this article and target language. Confirm replacement first.",
-        { job: toJobView(existing) },
-      );
-    }
-
-    const createdSince = await store.countJobsCreatedSince(
-      user.id,
-      new Date(Date.now() - 24 * 3600 * 1000),
-    );
-    if (createdSince >= config.maxJobsPerDay) {
-      throw new ApiError(
-        429,
-        "DAILY_LIMIT",
-        "The daily job limit for this account has been reached.",
-        { limit: config.maxJobsPerDay },
-      );
-    }
-
+    assertModelAllowed(config);
     const loaded = await loadSource(
       config,
       wiki,
       body.source.title,
       body.source.revisionId,
+      cache,
     );
 
     if (loaded.page.namespace !== 0) {
@@ -488,9 +457,119 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
       body.selection as SectionSelection | undefined,
     );
 
-    // Validate the actual selection (including the empty-selection case)
-    // before creating a job that the worker cannot complete.
-    selectSections(loaded.html, selection);
+    const { chunks } = await planSelectedArticle(
+      config,
+      loaded.html,
+      loaded.page.title,
+      loaded.page.domain,
+      selection,
+      new JobLogger(async () => undefined),
+    );
+    const policy = config.quota ?? defaults;
+    const snapshot = await store.ledger.snapshot(userId, policy);
+    const estimate = estimateTranslation(
+      chunks,
+      body.targetWiki,
+      policy,
+      snapshot,
+    );
+    return {
+      loaded,
+      selection,
+      quote: {
+        estimate,
+        quota: snapshot.quota,
+        model: config.model,
+        revisionId: loaded.page.revisionId,
+        targetWiki: body.targetWiki,
+      },
+    };
+  }
+
+  app.post("/v1/estimate", async (c) => {
+    const user = c.get("user");
+    if (!generalLimiter.check(`estimate:${user.id}`, 30, 60000)) {
+      throw new ApiError(
+        429,
+        "RATE_LIMITED",
+        "Too many estimates. Try again shortly.",
+      );
+    }
+    const body = await parseBody(c, createJobSchema);
+    const { quote } = await quoteSelection(user.id, body, previewCache);
+    return c.json(quote);
+  });
+
+  app.post("/v1/jobs", async (c) => {
+    const user = c.get("user");
+    const body = await parseBody(c, createJobSchema);
+    const wiki = assertSourceWiki(body.source.wiki);
+
+    if (!jobLimiter.check(`create:${user.id}`, 5, 10 * 60_000)) {
+      throw new ApiError(
+        429,
+        "RATE_LIMITED",
+        "Too many job creation attempts. Try again shortly.",
+      );
+    }
+
+    const active = await store.getActiveJob(user.id);
+    if (active) {
+      throw new ApiError(
+        409,
+        "ACTIVE_JOB_EXISTS",
+        "You already have an active translation job.",
+        { job: toJobView(active) },
+      );
+    }
+
+    const existing = await store.findRestorableJob(
+      user.id,
+      wiki,
+      body.source.title,
+      body.targetWiki,
+    );
+    if (existing && !body.replaceExisting) {
+      throw new ApiError(
+        409,
+        "RESULT_EXISTS",
+        "A previous result or job exists for this article and target language. Confirm replacement first.",
+        { job: toJobView(existing) },
+      );
+    }
+
+    requireCredit(
+      await store.ledger.balance(user.id, config.quota ?? defaults),
+    );
+    const createdSince = await store.countJobsCreatedSince(
+      user.id,
+      new Date(Date.now() - 24 * 3600 * 1000),
+    );
+    if (createdSince >= config.maxJobsPerDay) {
+      throw new ApiError(
+        429,
+        "DAILY_LIMIT",
+        "The daily job limit for this account has been reached.",
+        { limit: config.maxJobsPerDay },
+      );
+    }
+
+    const { loaded, selection, quote } = await quoteSelection(user.id, body);
+    const { blockedBy, status } = quote.estimate;
+    if (blockedBy)
+      throw new ApiError(
+        blockedBy === "CALL_COST_LIMIT" ? 413 : 429,
+        blockedBy,
+        "The selection exceeds an available reservation or price limit.",
+        quote,
+      );
+    if (status === "risk" && !body.acceptQuotaRisk)
+      throw new ApiError(
+        409,
+        "ESTIMATE_CONFIRMATION_REQUIRED",
+        "Review the estimate before starting a translation at risk of interruption.",
+        quote,
+      );
 
     const job = await store.createJob({
       userId: user.id,
@@ -550,7 +629,10 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
 
   app.get("/v1/jobs/:id", async (c) => {
     const job = await getOwnedJob(store, c);
-    return c.json({ job: toJobView(job) });
+    return c.json({
+      job: toJobView(job),
+      quota: await store.ledger.balance(job.userId, config.quota ?? defaults),
+    });
   });
 
   app.get("/v1/jobs/:id/events", async (c) => {
@@ -583,7 +665,7 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
     return c.text(output.wikitext);
   });
 
-  app.post("/v1/jobs/:id/retry", async (c) => {
+  const requeue = async (c: Context<AppEnv>, keepSource: boolean) => {
     const job = await getOwnedJob(store, c);
     if (job.status !== "failed") {
       throw new ApiError(
@@ -611,21 +693,36 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
       );
     }
 
-    const reset = await store.resetFailedChunks(job.id);
+    if (keepSource && !toJobView(job).canFinalizePartial) {
+      throw new ApiError(
+        409,
+        "PARTIAL_UNAVAILABLE",
+        "No usable partial translation.",
+      );
+    }
+    if (!keepSource && job.translatedUnits < job.totalUnits)
+      requireCredit(
+        await store.ledger.balance(job.userId, config.quota ?? defaults),
+      );
+    const reset = await store.resetFailedChunks(job.id, keepSource);
 
     await store.appendEvent(
       job.id,
       "info",
-      "JOB_RETRY_REQUESTED",
-      reset > 0
-        ? "Manual retry requested for failed chunks."
-        : "Manual retry requested after a generation/preparation failure.",
+      keepSource ? "PARTIAL_REQUESTED" : "JOB_RETRY_REQUESTED",
+      keepSource
+        ? "The owner chose to retain untranslated source text."
+        : reset > 0
+          ? "Manual retry requested for failed chunks."
+          : "Manual retry requested after a generation/preparation failure.",
       { failedChunks: reset },
     );
     const updated = await store.getJobSummary(job.id);
     if (!updated) throw new ApiError(404, "JOB_NOT_FOUND", "Job not found.");
     return c.json({ job: toJobView(updated) }, 202);
-  });
+  };
+  app.post("/v1/jobs/:id/retry", (c) => requeue(c, false));
+  app.post("/v1/jobs/:id/finalize", (c) => requeue(c, true));
 
   app.post("/v1/jobs/:id/cancel", async (c) => {
     const job = await getOwnedJob(store, c);
@@ -722,6 +819,7 @@ async function getOwnedJob(
 }
 
 function requireOutput(job: JobRecord): {
+  outputQuality: "partial" | "complete";
   jobId: string;
   wikitext: string;
   filename: "article.wiki";
@@ -753,6 +851,8 @@ function requireOutput(job: JobRecord): {
 
   return {
     jobId: job.id,
+    outputQuality:
+      job.resultMeta?.quality === "partial" ? "partial" : "complete",
     wikitext: job.resultWikitext,
     filename: "article.wiki",
     completedAt: job.completedAt,
