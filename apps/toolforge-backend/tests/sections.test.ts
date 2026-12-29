@@ -204,6 +204,31 @@ describe("reference preservation", () => {
     expect(selected.needsReferencesList).toBe(false);
   });
 
+  it("keeps only the referenced group and never translates the excluded paragraph", () => {
+    const marker = (group: string, html?: string) =>
+      `<sup typeof="mw:Extension/ref" data-mw='${JSON.stringify({ name: "ref", attrs: { name: "x", group }, body: html ? { html } : undefined })}'></sup>`;
+    const result = selectSections(
+      `<p>Wanted ${marker("a")} ${marker("a")}</p>
+      <h2>Legacy</h2><p>EXCLUDED ${marker("a", "Source A")}</p><p>OTHER ${marker("b", "Source B")}</p>`,
+      {
+        lead: true,
+        sections: { "sec-1": { selected: false, ownText: false } },
+      },
+    );
+    expect(result.html).not.toMatch(/EXCLUDED|OTHER|Source B/);
+    expect(result.html.match(/Source A/g)).toHaveLength(1);
+    expect(result.root.querySelectorAll("sup")).toHaveLength(2);
+  });
+
+  it("rejects orphaned references before translating anything", () => {
+    expect(() =>
+      selectSections(`<p>Wanted ${ref("missing")}</p>`, {
+        lead: true,
+        sections: {},
+      }),
+    ).toThrow(/no usable definition/);
+  });
+
   it("requests a references list for a selected anonymous ref", () => {
     const html = `<p>Selected sentence.<sup typeof="mw:Extension/ref" data-mw='{"name":"ref","attrs":{},"body":{"html":"Source body"}}'></sup></p>`;
     const selected = selectSections(html, { lead: true, sections: {} });

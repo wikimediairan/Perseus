@@ -63,6 +63,10 @@ export interface CitationRegistryWarning {
   name?: null | string;
 }
 
+export function citationKey(name: string, group: string | null = null): string {
+  return JSON.stringify([group ?? "", name]);
+}
+
 export class CitationRegistry {
   private readonly definitions = new Map<CitationId, CitationDefinition>();
   private readonly referencesById = new Map<CitationId, CitationReference>();
@@ -76,7 +80,7 @@ export class CitationRegistry {
 
   registerDefinition(def: CitationDefinition): CitationId {
     if (def.name !== null) {
-      const existingId = this.definitionIdByName.get(def.name);
+      const existingId = this.findDefinitionIdByName(def.name, def.group);
 
       if (existingId !== undefined && existingId !== def.id) {
         this.warnings.push({
@@ -88,22 +92,25 @@ export class CitationRegistry {
         return existingId;
       }
 
-      this.definitionIdByName.set(def.name, def.id);
+      this.definitionIdByName.set(citationKey(def.name, def.group), def.id);
     }
 
     this.definitions.set(def.id, def);
     return def.id;
   }
 
-  findDefinitionIdByName(name: string): undefined | CitationId {
-    return this.definitionIdByName.get(name);
+  findDefinitionIdByName(
+    name: string,
+    group: string | null = null,
+  ): undefined | CitationId {
+    return this.definitionIdByName.get(citationKey(name, group));
   }
 
   registerReference(ref: CitationReference): void {
     let { definitionId } = ref;
 
     if (definitionId === null && ref.name !== null) {
-      const resolved = this.definitionIdByName.get(ref.name);
+      const resolved = this.findDefinitionIdByName(ref.name, ref.group);
 
       if (resolved !== undefined) {
         definitionId = resolved;

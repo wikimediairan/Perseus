@@ -370,6 +370,16 @@ function assertReferencesPreserved(
     },
   };
 
+  if (
+    [...generated.byName.values()].some((ref) => ref.usages && !ref.definitions)
+  ) {
+    throw new ApiError(
+      422,
+      "OUTPUT_STRUCTURE_LOSS",
+      "The generated wikitext omitted refs or contains an undefined named reference.",
+    );
+  }
+
   if (generated.malformed) {
     throw new ApiError(
       422,
@@ -458,6 +468,22 @@ export function validateGeneratedStructure(
     links: count('a[rel~="mw:WikiLink"]'),
   };
   const output = wikitext.replace(/<!--[\s\S]*?-->/g, "");
+  const headingLevels = Array.from(root.querySelectorAll("h1,h2,h3,h4,h5,h6"))
+    .filter(outsideTemplate)
+    .map((h) => Number(h.tagName.slice(1)));
+  const actualLevels = Array.from(
+    output
+      .replace(/<nowiki\b[^>]*>[\s\S]*?<\/nowiki\s*>/gi, "")
+      .matchAll(/^(={1,6})(?![=]).+?\1[ \t]*$/gm),
+    (m) => m[1]?.length,
+  );
+  if (headingLevels.some((level, i) => actualLevels[i] !== level)) {
+    throw new ApiError(
+      422,
+      "OUTPUT_STRUCTURE_LOSS",
+      "The generated wikitext lost the heading hierarchy.",
+    );
+  }
   const generatedRefs = generatedReferenceInventory(output);
   const generated = {
     referenceLists: countGeneratedReferenceLists(output, targetWiki),

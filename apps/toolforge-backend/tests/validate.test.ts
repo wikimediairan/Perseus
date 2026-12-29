@@ -345,3 +345,18 @@ describe("validateGeneratedStructure", () => {
     ).toThrow(/templates/);
   });
 });
+
+it("rejects a heading converted to prose even when all translated words survive", () => {
+  const root = new DOMParser()
+    .parseFromString(
+      '<div id="root"><h2>History</h2><p>Text</p></div>',
+      "text/html",
+    )
+    .getElementById("root") as unknown as Element;
+  expect(() => validateGeneratedStructure(root, "History\nText", "tg")).toThrow(
+    /heading hierarchy/,
+  );
+  expect(() =>
+    validateGeneratedStructure(root, "== History ==\nText", "tg"),
+  ).not.toThrow();
+});

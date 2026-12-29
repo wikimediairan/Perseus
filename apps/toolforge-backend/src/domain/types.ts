@@ -1,4 +1,10 @@
-export type TargetWikiCode = "fa" | "tg";
+import type {
+  SectionNode,
+  SectionSelection,
+  TargetWikiCode,
+} from "@perseus/core";
+
+export type { SectionNode, SectionSelection, TargetWikiCode };
 
 export type JobStatus =
   | "queued"
@@ -51,20 +57,6 @@ export interface TranslatedChunkRecord {
   id: string;
   units: TranslatedUnitRecord[];
   usage?: UsageRecord;
-}
-
-export interface SectionNode {
-  id: string;
-  title: string;
-  level: number;
-  parentId: string | null;
-  hasOwnText: boolean;
-  children: SectionNode[];
-}
-
-export interface SectionSelection {
-  lead: boolean;
-  sections: Record<string, { selected: boolean; ownText: boolean }>;
 }
 
 export interface SourcePage {

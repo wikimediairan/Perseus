@@ -76,6 +76,16 @@ export {
 export type { LogEntry, Logger, LogLevel } from "./platform/logging/Logger.js";
 export { ConsoleLogger } from "./platform/logging/Logger.js";
 export type {
+  SectionBuildResult,
+  SectionNode,
+  SectionSelection,
+} from "./selection/sections.js";
+export {
+  buildSectionsFromRoot,
+  SectionSelectionError,
+  selectSectionsFromRoot,
+} from "./selection/sections.js";
+export type {
   ArticleRevisionSource,
   ArticleSource,
   InputLoader,
