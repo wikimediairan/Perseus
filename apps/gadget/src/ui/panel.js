@@ -1,35 +1,16 @@
 import { logout } from "../auth.js";
 import { quotaBlocked } from "../estimates.js";
 import { errorText, quotaMessage } from "../i18n/format.js";
-import { languages } from "../i18n/messages.js";
-import { changeLanguage } from "../preferences.js";
 import { sameSource } from "../wiki.js";
 import { button, make } from "./dom.js";
 import { renderJob } from "./job.js";
 import { renderLogin } from "./login.js";
 import { renderSource } from "./source.js";
 
-function languagePicker(app) {
-  const label = make("label", "perseus-language", app.text("language"));
-  const picker = make("select");
-  picker.dataset.focus = "language";
-  for (const [code, name] of Object.entries(languages)) {
-    const option = make("option", "", name);
-    option.value = code;
-    option.lang = code;
-    option.dir = code === "fa" ? "rtl" : "ltr";
-    option.selected = code === app.lang;
-    picker.append(option);
-  }
-  picker.addEventListener("change", () => changeLanguage(app, picker.value));
-  label.append(picker);
-  return label;
-}
-
 export function renderPanel(app) {
   if (!app.panel || !app.open) return;
-  app.root.lang = app.panel.lang = app.lang;
-  app.root.dir = app.panel.dir = app.lang === "fa" ? "rtl" : "ltr";
+  app.root.lang = app.panel.lang = "en";
+  app.root.dir = app.panel.dir = "ltr";
   app.panel.setAttribute("aria-label", app.text("panel"));
 
   const scrollTop = app.panel.querySelector(".perseus-body")?.scrollTop || 0;
@@ -37,8 +18,7 @@ export function renderPanel(app) {
   const focusKey = app.panel.contains(active) && active.dataset?.focus;
   const oldLog = app.panel.querySelector(".perseus-log");
   const logScroll = oldLog?.scrollTop;
-  // Keep an open language selector mounted during polling and estimate updates.
-  if (app.headerLanguage !== app.lang) {
+  if (!app.panel.querySelector(".perseus-header")) {
     const header = make("div", "perseus-header");
     const title = make("h2", "", "Perseus");
     const close = button(
@@ -47,11 +27,8 @@ export function renderPanel(app) {
       "perseus-close",
       "close",
     );
-    header.append(title, languagePicker(app), close);
-    app.headerLanguage = app.lang;
-    const oldHeader = app.panel.querySelector(".perseus-header");
-    if (oldHeader) oldHeader.replaceWith(header);
-    else app.panel.prepend(header);
+    header.append(title, close);
+    app.panel.prepend(header);
   }
   const body = make("div", "perseus-body");
   appendNotices(app, body);
@@ -85,18 +62,6 @@ export function renderPanel(app) {
 }
 
 function appendNotices(app, body) {
-  if (app.storageError)
-    body.append(make("p", "perseus-note", app.text("localError")));
-  if (app.syncError)
-    body.append(
-      make("p", "perseus-error", app.text("saveError")),
-      button(
-        app.text("retry"),
-        () => changeLanguage(app, app.lang),
-        "perseus-button",
-        "sync",
-      ),
-    );
   if (app.notice)
     body.append(make("p", "perseus-notice", app.text(app.notice)));
   if (app.error) {
@@ -105,7 +70,7 @@ function appendNotices(app, body) {
       "perseus-error",
       typeof app.error === "string"
         ? app.text(app.error)
-        : errorText(app.error, app.lang) +
+        : errorText(app.error) +
             (app.error.requestId
               ? ` ${app.text("request", app.error.requestId)}`
               : ""),
@@ -133,7 +98,7 @@ function appendAccount(app, body) {
   );
   body.append(account);
   if (app.quota) {
-    body.append(make("p", "perseus-muted", quotaMessage(app.quota, app.lang)));
+    body.append(make("p", "perseus-muted", quotaMessage(app.quota)));
     if (quotaBlocked(app.quota)) {
       body.append(
         button(

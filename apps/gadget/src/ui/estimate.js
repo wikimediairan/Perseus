@@ -8,14 +8,14 @@ export function renderEstimate(app) {
   const panel = make("div", "perseus-estimate");
   panel.setAttribute("role", "status");
   if (state.error) {
-    panel.append(make("p", "perseus-error", errorText(state.error, app.lang)));
+    panel.append(make("p", "perseus-error", errorText(state.error)));
   } else if (!state.estimate) {
     panel.append(make("p", "perseus-muted", app.text("estimating")));
     return panel;
   } else {
     const e = state.estimate;
-    const number = (value) => value.toLocaleString(app.lang);
-    const cost = (e.estimatedCostMicros / 1000000).toLocaleString(app.lang, {
+    const number = (value) => value.toLocaleString("en");
+    const cost = (e.estimatedCostMicros / 1000000).toLocaleString("en", {
       maximumFractionDigits: 6,
     });
     panel.append(make("strong", "", app.text("estimate", number(e.chunks))));
@@ -45,7 +45,7 @@ export function renderEstimate(app) {
           : e.status === "risk"
             ? "perseus-note"
             : "perseus-error",
-        estimateAdvice(e, app.lang),
+        estimateAdvice(e),
       ),
     );
   }

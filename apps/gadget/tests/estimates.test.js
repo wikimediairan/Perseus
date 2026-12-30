@@ -21,10 +21,7 @@ test("quota distinguishes a hold from spending and handles the service limit", (
     serviceAvailable: true,
     resetsAt: "2026-03-04T00:00:00Z",
   };
-  assert.match(
-    quotaMessage(view),
-    /۳۰ توکن در دسترس، ۲۰ توکن رزروشده و ۵۰ توکن مصرف/,
-  );
+  assert.match(quotaMessage(view), /Available: 30\. Reserved: 20\. Used: 50\./);
   assert.equal(quotaBlocked(view), false);
   assert.equal(quotaBlocked({ ...view, available: 0 }), true);
   assert.equal(quotaBlocked({ ...view, serviceAvailable: false }), true);
@@ -99,7 +96,7 @@ test("incomplete or blocked estimates cannot start and risks require explicit co
     largestHold: 5100,
   };
   assert.equal(canStart(panel), false);
-  assert.match(estimateAdvice(panel.preview.estimate), /۵٬۱۰۰/);
+  assert.match(estimateAdvice(panel.preview.estimate), /5,100/);
   panel.preview.estimate = { status: "risk", shortfall: 200 };
   let message;
   panel.win = {
@@ -109,7 +106,7 @@ test("incomplete or blocked estimates cannot start and risks require explicit co
     },
   };
   await startJob(panel);
-  assert.match(message, /۲۰۰/);
+  assert.match(message, /200/);
   assert.equal(canStart(panel), true);
   panel.target = "tg";
   syncEstimate(panel);

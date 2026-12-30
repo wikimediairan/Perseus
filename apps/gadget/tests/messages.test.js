@@ -7,61 +7,45 @@ import {
   stageText,
   warningText,
 } from "../src/i18n/format.js";
-import { catalogs } from "../src/i18n/messages.js";
+import { messages } from "../src/i18n/messages.js";
 
 test("partial output reports untranslated units instead of announcing full success", () => {
   const counts = { totalUnits: 80, translatedUnits: 79 };
   const partial = deliveryMessage({ outputQuality: "partial", counts });
-  assert.match(partial, /ترجمه ناقص است/);
-  assert.match(partial, /1 قطعه به زبان مبدأ/);
-  assert.doesNotMatch(partial, /حالا نوبت/);
-  assert.match(deliveryMessage({ outputQuality: "complete" }), /حالا نوبت/);
+  assert.match(partial, /Incomplete translation/);
+  assert.match(partial, /Segments still in the source language: 1\./);
+  assert.doesNotMatch(partial, /Review and edit/);
+  assert.match(
+    deliveryMessage({ outputQuality: "complete" }),
+    /Review and edit/,
+  );
 });
 
-test("every message has the same placeholders in all three languages", () => {
-  for (const catalog of Object.values(catalogs))
-    assert.deepEqual(
-      Object.keys(catalog).sort(),
-      Object.keys(catalogs.en).sort(),
-    );
-  for (const key of Object.keys(catalogs.en)) {
-    const placeholders = (value) => value.match(/\{\d+\}/g)?.sort() ?? [];
-    for (const lang of ["en", "fa", "tg"]) {
-      assert.ok(catalogs[lang][key]?.trim(), key);
-      assert.deepEqual(
-        placeholders(catalogs[lang][key]),
-        placeholders(catalogs.en[key]),
-        key,
-      );
-    }
-    assert.doesNotMatch(catalogs.tg[key], /[آ-ی]/);
+test("every English message is non-empty and formats events and warnings", () => {
+  for (const key of Object.keys(messages)) {
+    assert.ok(messages[key]?.trim(), key);
+    assert.doesNotMatch(messages[key], /[آ-ی]/, key);
   }
-  assert.match(stageText("translating", "tg"), /Тарҷума/);
-  assert.match(errorText({ code: "MODEL_UNAVAILABLE" }, "en"), /unavailable/);
+  assert.match(stageText("translating"), /Translating/);
+  assert.match(errorText({ code: "MODEL_UNAVAILABLE" }), /unavailable/);
   assert.equal(
-    eventText(
-      { message: "Resolved 2/3 categories to Persian Wikipedia equivalents" },
-      "tg",
-    ),
-    "Гурӯҳҳои мувофиқ: 2/3",
+    eventText({
+      message: "Resolved 2/3 categories to Persian Wikipedia equivalents",
+    }),
+    "Categories resolved: 2/3",
   );
   assert.match(
-    warningText("منابع لازم از بخش‌های حذف‌شده بازیابی شدند.", "en"),
+    warningText("منابع لازم از بخش‌های حذف‌شده بازیابی شدند."),
     /recovered/,
   );
 });
 
 test("unverified and text-only drafts never use the success message", () => {
-  for (const lang of ["en", "fa", "tg"]) {
-    const job = { outputQuality: "unverified", fallbackCount: 3 };
-    assert.equal(
-      deliveryMessage(job, lang),
-      catalogs[lang].draftReview.replace("{0}", "3"),
-    );
-    assert.equal(
-      deliveryMessage({ ...job, textOnly: true }, lang),
-      catalogs[lang].textOnlyReview.replace("{0}", "3"),
-    );
-    assert.equal(stageText("unverified", lang), catalogs[lang].unverified);
-  }
+  const job = { outputQuality: "unverified", fallbackCount: 3 };
+  assert.equal(deliveryMessage(job), messages.draftReview.replace("{0}", "3"));
+  assert.equal(
+    deliveryMessage({ ...job, textOnly: true }),
+    messages.textOnlyReview.replace("{0}", "3"),
+  );
+  assert.equal(stageText("unverified"), messages.unverified);
 });

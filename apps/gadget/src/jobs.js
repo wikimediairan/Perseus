@@ -70,9 +70,7 @@ export async function startJob(app) {
   const acceptQuotaRisk = estimate.status === "risk";
   if (
     acceptQuotaRisk &&
-    !app.win.confirm(
-      `${estimateAdvice(estimate, app.lang)}\n${app.text("riskConfirm")}`,
-    )
+    !app.win.confirm(`${estimateAdvice(estimate)}\n${app.text("riskConfirm")}`)
   )
     return;
   app.busy = true;

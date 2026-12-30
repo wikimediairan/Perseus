@@ -5,8 +5,6 @@ export const SESSION_KEY = "perseus-toolforge-session-v1";
 
 export function clearSession(app) {
   app.token = null;
-  app.languageRevision++;
-  app.savingLanguage = app.syncError = app.awaitingAccount = false;
   app.user = null;
   app.quota = null;
   app.currentJob = null;
@@ -36,8 +34,7 @@ export function startLogin(app) {
     app.api.base +
     "/auth/login?origin=" +
     encodeURIComponent(app.win.location.origin) +
-    "&lang=" +
-    app.lang;
+    "&lang=en";
   const popup = app.win.open(url, "perseus-auth", "width=520,height=640");
   if (!popup) {
     app.error = "popup";

@@ -1,4 +1,4 @@
-import { catalogs, msg } from "./messages.js";
+import { messages, msg } from "./messages.js";
 
 const warningRules = [
   [/منابع لازم از بخش‌های حذف/, "recovered"],
@@ -9,16 +9,16 @@ const warningRules = [
   [/^Custom user prompt/, "ignoredPrompt"],
   [/citation|registry/i, "citationWarning"],
 ];
-export function warningText(value, lang) {
+export function warningText(value) {
   const match = warningRules.find(([pattern]) => pattern.test(value));
-  return msg(lang, match?.[1] ?? "warning");
+  return msg(match?.[1] ?? "warning");
 }
 
-export function eventText(event, lang) {
+export function eventText(event) {
   if (event.level === "warn" && event.code.startsWith("STAGE_"))
-    return warningText(event.message, lang);
+    return warningText(event.message);
   const match = /Resolved (\d+\/\d+) (links|categories)/i.exec(event.message);
-  if (match) return msg(lang, match[2].toLowerCase(), match[1]);
+  if (match) return msg(match[2].toLowerCase(), match[1]);
   const keys = {
     JOB_STARTED: "parsing",
     JOB_COMPLETED: "completed",
@@ -38,7 +38,6 @@ export function eventText(event, lang) {
     "STAGE_GENERATE-WIKITEXT": "generating",
   };
   return msg(
-    lang,
     Object.hasOwn(keys, event.code)
       ? keys[event.code]
       : event.level === "warn"
@@ -47,9 +46,9 @@ export function eventText(event, lang) {
   );
 }
 
-export function quotaMessage(quota, lang = "fa") {
-  const number = (value) => value.toLocaleString(lang);
-  const reset = new Date(quota.resetsAt).toLocaleString(lang, {
+export function quotaMessage(quota) {
+  const number = (value) => value.toLocaleString("en");
+  const reset = new Date(quota.resetsAt).toLocaleString("en", {
     month: "long",
     day: "numeric",
     hour: "2-digit",
@@ -57,41 +56,39 @@ export function quotaMessage(quota, lang = "fa") {
   });
   return (
     msg(
-      lang,
       "quota",
       number(quota.limit),
       number(quota.available),
       number(quota.reserved),
       number(quota.spent),
       reset,
-    ) + (quota.serviceAvailable ? "" : ` ${msg(lang, "noBudget").trim()}`)
+    ) + (quota.serviceAvailable ? "" : ` ${msg("noBudget").trim()}`)
   );
 }
 
-export function errorText(error, lang = "fa") {
+export function errorText(error) {
   const code = error?.code === "UNAUTHORIZED" ? "INVALID_SESSION" : error?.code;
   if (
     typeof code === "string" &&
     /^[A-Z_]+$/.test(code) &&
-    Object.hasOwn(catalogs.en, code)
+    Object.hasOwn(messages, code)
   )
-    return msg(lang, code);
+    return msg(code);
   if (error && error.name === "AbortError") {
-    return msg(lang, "slow");
+    return msg("slow");
   }
   if (error && error.name === "NotAllowedError") {
-    return msg(lang, "clipboard");
+    return msg("clipboard");
   }
   if (error instanceof TypeError) {
-    return msg(lang, "connection");
+    return msg("connection");
   }
-  return msg(lang, "failure");
+  return msg("failure");
 }
 
-export function deliveryMessage(job, lang = "fa") {
+export function deliveryMessage(job) {
   if (job.outputQuality === "unverified") {
     return msg(
-      lang,
       job.textOnly ? "textOnlyReview" : "draftReview",
       job.fallbackCount ?? 0,
     );
@@ -99,12 +96,12 @@ export function deliveryMessage(job, lang = "fa") {
   if (job.outputQuality === "partial") {
     const remaining =
       job.fallbackCount ?? job.counts.totalUnits - job.counts.translatedUnits;
-    return msg(lang, "partialReview", remaining);
+    return msg("partialReview", remaining);
   }
-  return msg(lang, "review");
+  return msg("review");
 }
 
-export function stageText(stage, lang = "fa") {
+export function stageText(stage) {
   return [
     "queued",
     "parsing",
@@ -120,19 +117,19 @@ export function stageText(stage, lang = "fa") {
     "retrying",
     "expired",
   ].includes(stage)
-    ? msg(lang, stage)
-    : msg(lang, "processing");
+    ? msg(stage)
+    : msg("processing");
 }
 
-export function estimateAdvice(estimate, lang = "fa") {
+export function estimateAdvice(estimate) {
   if (estimate.blockedBy === "TOKEN_QUOTA_EXHAUSTED") {
-    return msg(lang, "hold", estimate.largestHold.toLocaleString(lang));
+    return msg("hold", estimate.largestHold.toLocaleString("en"));
   }
-  if (estimate.blockedBy) return errorText({ code: estimate.blockedBy }, lang);
+  if (estimate.blockedBy) return errorText({ code: estimate.blockedBy });
   const warnings = [];
   if (estimate.shortfall)
-    warnings.push(msg(lang, "short", estimate.shortfall.toLocaleString(lang)));
-  if (estimate.serviceRisk) warnings.push(msg(lang, "budgetRisk"));
-  if (estimate.outputLimited) warnings.push(msg(lang, "lengthRisk"));
-  return warnings.join(" ") || msg(lang, "fits");
+    warnings.push(msg("short", estimate.shortfall.toLocaleString("en")));
+  if (estimate.serviceRisk) warnings.push(msg("budgetRisk"));
+  if (estimate.outputLimited) warnings.push(msg("lengthRisk"));
+  return warnings.join(" ") || msg("fits");
 }

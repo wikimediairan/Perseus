@@ -158,9 +158,6 @@
     start: "Start translation",
     untitled: "Untitled section",
     own: "This section’s own text",
-    language: "Interface language",
-    saveError: "Language saved on this browser only. Retry account sync.",
-    localError: "Browser storage unavailable. This device may forget the language.",
     account: "Account: {0}",
     request: "Request ID: {0}",
     estimate: "Translation estimate · {0} chunks",
@@ -176,364 +173,10 @@
     MODEL_NOT_ALLOWED: "This model is not available for the selected language."
   };
 
-  // src/i18n/fa.js
-  var fa_default = {
-    recovered: "منابع لازم از بخش‌های حذف‌شده بازیابی شدند.",
-    redirectWarning: "برخی تغییرمسیرها یافت نشدند. عنوان‌های اصلی پیوندها را بررسی کنید.",
-    duplicateCitation: "نام ارجاع تکراری است. نخستین تعریف حفظ شد.",
-    missingCitation: "یک ارجاع نام‌دار تعریف نشده است. منابع را بررسی کنید.",
-    unusedCitation: "یک ارجاع تعریف شده ولی استفاده نشده است.",
-    citationWarning: "ارجاع حفظ‌شده را با منبع مقایسه کنید.",
-    ignoredPrompt: "این مدل دستورهای سفارشی را نادیده می‌گیرد.",
-    persian: "فارسی",
-    tajik: "تاجیکی",
-    invalidOrigin: "نشانی backend باید یک origin امن HTTPS باشد.",
-    quota: "از {0} توکن امروز، {1} توکن در دسترس، {2} توکن رزروشده و {3} توکن مصرف‌شده است. سهمیه در {4} به وقت محلی تازه می‌شود.",
-    noBudget: " بودجهٔ سرویس به پایان رسیده است.",
-    SOURCE_CHANGED: "نسخهٔ مقاله تغییر کرده است. صفحه را تازه کنید و بخش‌ها را دوباره انتخاب کنید.",
-    SOURCE_NOT_ELIGIBLE: "این صفحه برای ترجمه پشتیبانی نمی‌شود.",
-    SOURCE_TOO_LARGE: "حجم این مقاله از محدودیت فعلی بیشتر است.",
-    SOURCE_NOT_FOUND: "مقالهٔ مبدأ پیدا نشد.",
-    SELECTION_MISMATCH: "ساختار مقاله تغییر کرده است. بخش‌ها را دوباره بارگذاری کنید.",
-    NO_TRANSLATABLE_CONTENT: "متن قابل ترجمه‌ای در این انتخاب پیدا نشد.",
-    TOO_MANY_CHUNKS: "تعداد قطعه‌ها بیش از حد مجاز است. بخش‌های کمتری انتخاب کنید.",
-    ESTIMATE_CONFIRMATION_REQUIRED: "شرایط ترجمه تغییر کرده است. برآورد تازه را بررسی کنید.",
-    EMPTY_SELECTION: "حداقل یک بخش یا متن ابتدایی را انتخاب کنید.",
-    ACTIVE_JOB_EXISTS: "یک ترجمهٔ دیگر برای این حساب در حال انجام است.",
-    RESULT_EXISTS: "برای این مقاله نتیجه‌ای موجود است. برای جایگزینی آن دوباره تلاش کنید.",
-    TOKEN_QUOTA_EXHAUSTED: "اعتبار آزاد برای رزرو درخواست بعدی کافی نیست. پس از تازه شدن سهمیه دوباره تلاش کنید یا بخش‌های کمتری انتخاب کنید.",
-    SERVICE_BUDGET_EXHAUSTED: "بودجهٔ سرویس برای درخواست بعدی کافی نیست. بعداً دوباره تلاش کنید.",
-    CALL_COST_LIMIT: "هزینهٔ یک درخواست از سقف مجاز بیشتر است. برای ادامه بخش‌های کمتری انتخاب کنید.",
-    QUOTA_UNAVAILABLE: "ثبت اعتبار ممکن نشد. کمی بعد وضعیت را بررسی کنید.",
-    MODEL_UNAVAILABLE: "مدل ترجمه در دسترس نیست. به نگهدارندهٔ سرویس اطلاع دهید.",
-    PROVIDER_AUTH: "احراز هویت سرویس ترجمه ناموفق بود. به نگهدارنده اطلاع دهید.",
-    PROVIDER_ACCESS: "ارائه‌دهنده اجازهٔ دسترسی نداد.",
-    PROVIDER_CREDITS: "اعتبار ارائه‌دهندهٔ ترجمه کافی نیست.",
-    PROVIDER_PARAMETERS: "پارامترهای درخواست با مدل سازگار نیستند.",
-    PROVIDER_RATE_LIMIT: "سقف تعداد درخواست‌های ارائه‌دهنده پر شده است. بعداً تلاش کنید.",
-    PROVIDER_TIMEOUT: "مهلت دریافت پاسخ از ارائه‌دهنده پایان یافت.",
-    PROVIDER_GATEWAY_TIMEOUT: "مهلت پاسخ‌گویی در درگاه ارائه‌دهنده پایان یافت.",
-    PROVIDER_NETWORK: "ارتباط با ارائه‌دهندهٔ ترجمه قطع شد.",
-    PROVIDER_MALFORMED: "پاسخ ارائه‌دهندهٔ ترجمه خالی یا نامعتبر بود.",
-    PROVIDER_TEMPORARY: "سرویس ترجمه موقتاً در دسترس نیست.",
-    PROVIDER_FILTERED: "ارائه‌دهنده این محتوا را مسدود کرد.",
-    PROVIDER_REJECTED: "ارائه‌دهنده درخواست را رد کرد. به نگهدارنده اطلاع دهید.",
-    OUTPUT_LIMIT: "پاسخ به سقف طول مجاز رسید. متن کوتاه‌تری انتخاب کنید.",
-    PROVIDER_UNCERTAIN: "مصرف آخرین درخواست مشخص نشد. تکرار خودکار متوقف شد و بابت این درخواست توکنی از شما کم نشد.",
-    DAILY_LIMIT: "سقف درخواست روزانهٔ این حساب پر شده است.",
-    RATE_LIMITED: "تعداد درخواست‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
-    OUTPUT_NOT_READY: "خروجی هنوز آماده نیست یا منقضی شده است.",
-    TRANSLATION_INVALID: "ساختار متن ترجمه‌شده معتبر نبود؛ خروجی تحویل داده نشد.",
-    OUTPUT_PROTOCOL_LEAK: "بازسازی ساختار مقاله ناموفق بود؛ خروجی تحویل داده نشد.",
-    SOURCE_REFERENCE_INVALID: "یکی از ارجاع‌های انتخاب‌شده تعریف معتبری ندارد. منبع را بررسی کنید.",
-    CHUNKS_FAILED: "ترجمهٔ بعضی قسمت‌ها انجام نشد. ترجمه‌های موفق ذخیره شده‌اند.",
-    PARTIAL_GENERATION_FAILED: "بازسازی خروجی ناقص انجام نشد. می‌توانید دوباره آن را درخواست کنید.",
-    PARTIAL_UNAVAILABLE: "امکان تحویل ترجمهٔ ناقص وجود ندارد.",
-    JOB_STALE: "اطلاعات بخش‌ها با نسخهٔ فعلی مقاله هماهنگ نیست.",
-    AUTH_REQUIRED: "برای ادامه دوباره وارد شوید.",
-    INVALID_SESSION: "نشست ورود منقضی شده است. دوباره وارد شوید.",
-    slow: "پاسخ سرور دیر رسید. وضعیت ترجمه را دوباره بررسی کنید.",
-    clipboard: "مرورگر اجازهٔ کپی نداد. از دریافت فایل استفاده کنید.",
-    connection: "اتصال به backend برقرار نشد. نشانی سرویس، CORS و CSP را بررسی کنید.",
-    failure: "درخواست انجام نشد. کمی بعد دوباره تلاش کنید.",
-    partialReview: "ترجمه ناقص است. {0} قطعه به زبان مبدأ باقی مانده است. پیش از انتشار آن‌ها را ترجمه و کل متن را بازبینی کنید.",
-    review: "حالا نوبت بازبینی و ویراستاری متن توسط انسانه!",
-    queued: "در صف",
-    parsing: "آماده‌سازی مقاله",
-    translating: "ترجمهٔ بخش‌ها",
-    generating: "بازسازی ویکی‌متن",
-    finalizing_partial: "آماده‌سازی خروجی با متن مبدأ",
-    partial: "ترجمهٔ ناقص",
-    completed: "تکمیل‌شده",
-    failed: "ناموفق",
-    cancelling: "در حال لغو",
-    cancelled: "لغوشده",
-    processing: "در حال پردازش",
-    panel: "ترجمه با Perseus",
-    reset: "نسخهٔ مقاله تغییر کرده است؛ انتخاب بخش‌ها به حالت اولیه برگشت.",
-    popup: "پنجرهٔ ورود باز نشد. اجازهٔ popup را بدهید و دوباره تلاش کنید.",
-    manual: "اگر ورود خودکار انجام نشد، کد نمایش‌داده‌شده در پنجرهٔ ورود را اینجا وارد کنید.",
-    signedIn: "ورود انجام شد.",
-    signedOut: "از Perseus خارج شدید.",
-    hold: "رزرو بزرگ‌ترین قطعه به {0} توکن آزاد نیاز دارد. بخش‌های کمتری انتخاب کنید یا منتظر تمدید سهمیه بمانید.",
-    short: "برای ادامه تا آخرین قطعه، احتمالاً {0} توکن اعتبار آزاد دیگر لازم است.",
-    budgetRisk: "ممکن است بودجهٔ سرویس پیش از پایان ترجمه تمام شود.",
-    lengthRisk: "ممکن است پاسخ مدل به سقف طول خروجی برسد.",
-    fits: "طبق برآورد، سهمیه برای این انتخاب کافی است.",
-    estimating: "در حال برآورد مصرف و هزینه…",
-    usage: "مصرف تقریبی",
-    cost: "هزینهٔ تخمینی سرویس",
-    available: "اعتبار آزاد فعلی",
-    required: "اعتبار آزاد موردنیاز",
-    remaining: "ماندهٔ احتمالی پس از ترجمه",
-    rates: "{0} توکن ورودی و {1} توکن خروجی با سقف نرخ سرویس، بدون تکرار. اعتبار موردنیاز شامل رزرو موقت هر قطعه است.",
-    reload: "تازه‌سازی مقاله",
-    recalculate: "برآورد دوباره",
-    riskConfirm: "ممکن است ترجمه نیمه‌کاره بماند و بابت قسمت‌های ذخیره‌شده توکن مصرف شود. ادامه می‌دهید؟",
-    showActive: "ترجمهٔ فعال حساب شما نمایش داده شد.",
-    replace: "نتیجه یا ترجمهٔ قبلی این مقاله پس از شروع ترجمهٔ تازه دیگر قابل بازیابی نیست. ادامه می‌دهید؟",
-    started: "ترجمه آغاز شد. بستن صفحه، کار سرور را متوقف نمی‌کند.",
-    OUTPUT_STRUCTURE_LOSS: "ساختار یا ارجاع‌ها تأیید نشدند. پیش‌نویس را با متن اصلی مقایسه کنید.",
-    OUTPUT_CONTENT_LOSS: "بخشی از متن در خروجی نیست. ساخت ویکی‌متن را تکرار کنید یا پیش‌نویس بگیرید.",
-    GENERATION_FAILED: "ساخت ویکی‌متن ناموفق بود. ترجمه‌های ذخیره‌شده قابل استفاده‌اند.",
-    retryGeneration: "ساخت دوبارهٔ ویکی‌متن",
-    generationHint: "همهٔ ترجمه‌ها ذخیره شده‌اند. بازسازی مقاله توکن مصرف نمی‌کند.",
-    requestDraft: "دریافت بهترین پیش‌نویس موجود",
-    unverified: "پیش‌نویس تأییدنشده",
-    draftReview: "پیش‌نویس تأییدنشده است. ارجاع‌ها، پیوندها، الگوها و ترتیب بخش‌ها را با اصل مقاله بسنجید. تعداد قطعه‌ها به زبان مبدأ: {0}.",
-    textOnlyReview: "فقط متن بازیابی شد. ساختار و ارجاع‌ها در دسترس نیستند. پیش از استفاده دوباره ویکی‌متن بسازید. تعداد قطعه‌ها به زبان مبدأ: {0}.",
-    finalizeConfirm: "پیش‌نویس بدون مصرف توکن ساخته شود؟ بخش‌های ترجمه‌نشده به زبان مبدأ می‌مانند. ممکن است ساختار ناقص باشد یا فقط متن بازیابی شود. تا پایان مهلت می‌توانید دوباره تلاش کنید.",
-    cancelRequested: "درخواست لغو ثبت شد.",
-    assembling: "بازسازی خروجی بدون درخواست جدید از مدل آغاز شد.",
-    retrying: "تلاش دوباره آغاز شد.",
-    copied: "ویکی‌متن کپی شد. پیش از استفاده، متن و منابع را بازبینی کنید.",
-    downloaded: "دریافت فایل آغاز شد. پیش از استفاده، متن و منابع را بازبینی کنید.",
-    close: "بستن ×",
-    connected: "حساب متصل",
-    logout: "خروج",
-    checkQuota: "بررسی دوبارهٔ سهمیه",
-    loading: "در حال دریافت وضعیت…",
-    active: "یک ترجمهٔ دیگر فعال است؛ تا پایان یا لغو آن، شروع ترجمهٔ تازه ممکن نیست.",
-    login: "ورود به Perseus",
-    loginHint: "برای ساخت و پیگیری ترجمه، با حساب ویکی‌مدیا وارد شوید.",
-    wikimedia: "ورود با ویکی‌مدیا",
-    handoff: "پس از ورود، این پنجره خودکار به Perseus برمی‌گردد. اگر نشد، کد نمایش‌داده‌شده را وارد کنید.",
-    code: "کد یک‌بارمصرف ورود",
-    submit: "ثبت کد ورود",
-    status: "وضعیت ترجمه",
-    progress: "پیشرفت ترجمه",
-    units: "{0} از {1} قطعهٔ متن ترجمه شد.",
-    cancel: "لغو ترجمه",
-    retryRemaining: "تلاش دوباره برای قسمت‌های باقی‌مانده",
-    retry: "تلاش دوباره",
-    retryHint: "تلاش دوباره ممکن است توکن مصرف کند. می‌توانید بدون مصرف توکن بیشتر، قسمت‌های ترجمه‌نشده را به زبان مبدأ نگه دارید.",
-    finish: "پایان با حفظ متن مبدأ",
-    ai: "این ویکی‌متن با هوش مصنوعی تولید شده و هنوز بازبینی نشده است.",
-    preparing: "در حال آماده‌سازی خروجی…",
-    outputFailed: "دریافت خروجی انجام نشد.",
-    fetchAgain: "دریافت دوبارهٔ خروجی",
-    copy: "کپی ویکی‌متن",
-    download: "دانلود article.wiki",
-    expired: "نتیجه منقضی شده است.",
-    newJob: "ترجمهٔ تازهٔ مقالهٔ جاری",
-    details: "نمایش جزئیات",
-    noEvents: "هنوز رویدادی ثبت نشده است.",
-    current: "ترجمهٔ مقالهٔ جاری",
-    mainOnly: "آغاز ترجمه فقط از مقالهٔ معمولیِ فضای نام اصلی ممکن است. ترجمهٔ فعال حساب را می‌توانید در بالا مدیریت کنید.",
-    inspecting: "در حال بررسی مقاله…",
-    namespace: "این صفحه در فضای نام مقاله نیست.",
-    redirect: "صفحهٔ تغییرمسیر برای شروع ترجمه پشتیبانی نمی‌شود.",
-    disambiguation: "صفحهٔ ابهام‌زدایی برای ترجمه پشتیبانی نمی‌شود.",
-    unsupported: "این مقاله برای ترجمه پشتیبانی نمی‌شود.",
-    target: "زبان مقصد را انتخاب کنید:",
-    equivalent: "مقالهٔ معادل موجود است: ",
-    sections: "بخش‌های موردنظر:",
-    lead: "متن ابتدایی مقاله (Lead)",
-    select: "حداقل یک متن را انتخاب کنید.",
-    disclosure: "برآورد رایگان است. با شروع ترجمه، متن انتخابی به سرویس هوش مصنوعی ارسال می‌شود. فقط توکن‌های ترجمهٔ معتبر و ذخیره‌شده از سهمیه کم می‌شوند. اصلاح خودکار رایگان است.",
-    start: "شروع ترجمه",
-    untitled: "بخش بی‌عنوان",
-    own: "متن این بخش",
-    language: "زبان رابط",
-    saveError: "زبان فقط در این مرورگر ذخیره شد. همگام‌سازی را دوباره امتحان کنید.",
-    localError: "ذخیره‌سازی مرورگر در دسترس نیست. ممکن است زبان در این دستگاه ذخیره نشود.",
-    account: "حساب: {0}",
-    request: "شناسهٔ درخواست: {0}",
-    estimate: "برآورد ترجمهٔ {0} قطعه",
-    tokens: "{0} توکن",
-    usd: "{0} دلار",
-    links: "پیوندهای تطبیق‌یافته: {0}",
-    categories: "رده‌های تطبیق‌یافته: {0}",
-    translated: "قطعه ترجمه شد",
-    chunkFail: "ترجمهٔ قطعه ناموفق بود",
-    warning: "هشدار",
-    diagnostics: "جزئیات فنی اصلی",
-    JOB_NOT_RETRYABLE: "تلاش دوباره برای این ترجمه ممکن نیست.",
-    MODEL_NOT_ALLOWED: "مدل برای زبان انتخابی در دسترس نیست."
-  };
-
-  // src/i18n/tg.js
-  var tg_default = {
-    recovered: "Манбаъҳои зарурӣ аз бахшҳои ҳазфшуда барқарор шуданд.",
-    redirectWarning: "Баъзе масирҳо муайян нашуданд. Унвонҳои аслии пайвандҳоро санҷед.",
-    duplicateCitation: "Номи истинод такрор шудааст. Таърифи аввал нигоҳ дошта шуд.",
-    missingCitation: "Истиноди номдор таъриф надорад. Манбаъҳоро санҷед.",
-    unusedCitation: "Истинод таъриф шудааст, аммо истифода нашудааст.",
-    citationWarning: "Истиноди нигоҳдоштаро бо матни аслӣ муқоиса кунед.",
-    ignoredPrompt: "Ин модел дастурҳои фармоиширо нодида мегирад.",
-    persian: "Форсӣ",
-    tajik: "Тоҷикӣ",
-    invalidOrigin: "Нишонии хидмат бояд бо HTTPS оғоз шавад ва роҳ надошта бошад.",
-    quota: "Ҳадди рӯзона: {0} токен. Дастрас: {1}. Бандшуда: {2}. Сарфшуда: {3}. Саҳмия бо вақти маҳаллӣ {4} нав мешавад.",
-    noBudget: "Буҷаи хидмат ба охир расид.",
-    SOURCE_CHANGED: "Мақола тағйир ёфт. Саҳифаро аз нав бор кунед ва бахшҳоро дубора интихоб кунед.",
-    SOURCE_NOT_ELIGIBLE: "Ин саҳифаро тарҷума кардан имкон надорад.",
-    SOURCE_TOO_LARGE: "Ҳаҷми мақола аз ҳадди иҷозашуда зиёд аст.",
-    SOURCE_NOT_FOUND: "Мақолаи аслӣ ёфт нашуд.",
-    SELECTION_MISMATCH: "Сохтори мақола тағйир ёфт. Бахшҳоро аз нав бор кунед.",
-    NO_TRANSLATABLE_CONTENT: "Дар бахшҳои интихобшуда матни тарҷумашаванда нест.",
-    TOO_MANY_CHUNKS: "Шумораи порчаҳо аз ҳад зиёд аст. Бахшҳои камтар интихоб кунед.",
-    ESTIMATE_CONFIRMATION_REQUIRED: "Шароити тарҷума тағйир ёфт. Ҳисоби навро санҷед.",
-    EMPTY_SELECTION: "Муқаддима ё ҳадди ақал як бахшро интихоб кунед.",
-    ACTIVE_JOB_EXISTS: "Дар ин ҳисоб тарҷумаи дигар идома дорад.",
-    RESULT_EXISTS: "Барои ин мақола натиҷа мавҷуд аст. Барои иваз кардани он дубора кӯшиш кунед.",
-    TOKEN_QUOTA_EXHAUSTED: "Барои дархости навбатӣ токен намерасад. Матни камтар интихоб кунед ё то нав шудани саҳмия интизор шавед.",
-    SERVICE_BUDGET_EXHAUSTED: "Буҷаи хидмат барои дархости навбатӣ кофӣ нест. Баъдтар кӯшиш кунед.",
-    CALL_COST_LIMIT: "Нархи дархост аз ҳадди иҷозашуда зиёд аст. Бахшҳои камтар интихоб кунед.",
-    QUOTA_UNAVAILABLE: "Сарфи токенҳо тасдиқ нашуд. Баъдтар санҷед.",
-    MODEL_UNAVAILABLE: "Модели тарҷума дастрас нест. Ба масъули хидмат хабар диҳед.",
-    PROVIDER_AUTH: "Тасдиқи ҳувият дар хидмати тарҷума ноком шуд. Ба масъули хидмат хабар диҳед.",
-    PROVIDER_ACCESS: "Пешниҳодкунандаи хидмат дастрасиро рад кард.",
-    PROVIDER_CREDITS: "Маблағи ҳисоби хидмати тарҷума кофӣ нест.",
-    PROVIDER_PARAMETERS: "Модел ин танзимоти дархостро дастгирӣ намекунад.",
-    PROVIDER_RATE_LIMIT: "Ҳадди дархостҳои хидмати тарҷума пур шуд. Баъдтар кӯшиш кунед.",
-    PROVIDER_TIMEOUT: "Хидмати тарҷума сари вақт ҷавоб надод.",
-    PROVIDER_GATEWAY_TIMEOUT: "Вақти интизории посухи дарвозаи хидмат ба охир расид.",
-    PROVIDER_NETWORK: "Пайвастшавӣ бо хидмати тарҷума қатъ шуд.",
-    PROVIDER_MALFORMED: "Ҷавоби хидмати тарҷума холӣ ё нодуруст буд.",
-    PROVIDER_TEMPORARY: "Хидмати тарҷума муваққатан дастрас нест.",
-    PROVIDER_FILTERED: "Хидмати тарҷума ин муҳтаворо манъ кард.",
-    PROVIDER_REJECTED: "Хидмати тарҷума дархостро рад кард. Ба масъули хидмат хабар диҳед.",
-    OUTPUT_LIMIT: "Ҷавоб ба ҳадди дарозӣ расид. Матни камтар интихоб кунед.",
-    PROVIDER_UNCERTAIN: "Сарф тасдиқ нашуд. Кӯшишҳои худкор қатъ шуданд. Аз ҳисоби шумо токен гирифта нашуд.",
-    DAILY_LIMIT: "Ҳадди рӯзонаи дархостҳо пур шуд.",
-    RATE_LIMITED: "Дархостҳо зиёданд. Баъдтар кӯшиш кунед.",
-    OUTPUT_NOT_READY: "Натиҷа ҳанӯз омода нест ё муҳлаташ гузаштааст.",
-    TRANSLATION_INVALID: "Сохтори тарҷума нодуруст аст. Натиҷа пешниҳод нашуд.",
-    OUTPUT_PROTOCOL_LEAK: "Барқарорсозии мақола ноком шуд. Натиҷа пешниҳод нашуд.",
-    SOURCE_REFERENCE_INVALID: "Яке аз истинодҳои интихобшуда нодуруст аст. Матни аслиро санҷед.",
-    CHUNKS_FAILED: "Баъзе порчаҳо тарҷума нашуданд. Тарҷумаҳои муваффақ захира шуданд.",
-    PARTIAL_GENERATION_FAILED: "Омода кардани пешнависи нопурра муяссар нашуд. Дубора кӯшиш кунед.",
-    PARTIAL_UNAVAILABLE: "Пешнависи нопурра дастрас нест.",
-    JOB_STALE: "Бахшҳо ба нусхаи ҳозираи мақола мувофиқ нестанд.",
-    AUTH_REQUIRED: "Барои идома дубора ворид шавед.",
-    INVALID_SESSION: "Муҳлати нишаст гузашт. Дубора ворид шавед.",
-    slow: "Сервер сари вақт ҷавоб надод. Вазъи тарҷумаро санҷед.",
-    clipboard: "Иҷозати нусхабардорӣ дода нашуд. Файлро боргирӣ кунед.",
-    connection: "Пайвастшавӣ имкон надорад. Нишонии хидмат, CORS ва CSP-ро санҷед.",
-    failure: "Дархост ноком шуд. Баъдтар кӯшиш кунед.",
-    partialReview: "Тарҷума нопурра аст. Порчаҳои бо забони аслӣ боқимонда: {0}. Пеш аз нашр онҳоро тарҷума ва тамоми матнро бозбинӣ кунед.",
-    review: "Пеш аз истифода тарҷумаро бозбинӣ ва таҳрир кунед.",
-    queued: "Дар навбат",
-    parsing: "Омодасозии мақола",
-    translating: "Тарҷумаи бахшҳо",
-    generating: "Барқарорсозии викиматн",
-    finalizing_partial: "Омодасозии пешнавис бо матни аслӣ",
-    partial: "Тарҷумаи нопурра",
-    completed: "Анҷом ёфт",
-    failed: "Ноком шуд",
-    cancelling: "Дар ҳоли бекоркунӣ",
-    cancelled: "Бекор шуд",
-    processing: "Дар ҳоли коркард",
-    panel: "Тарҷума бо Perseus",
-    reset: "Мақола тағйир ёфт. Интихоби бахшҳо ба ҳолати аввала баргашт.",
-    popup: "Равзанаи воридшавӣ баста шуд. Кушодани равзанаҳоро иҷозат диҳед ва дубора кӯшиш кунед.",
-    manual: "Агар воридшавӣ анҷом наёфт, рамзи равзанаи воридшавиро ин ҷо нависед.",
-    signedIn: "Шумо ворид шудед.",
-    signedOut: "Шумо аз Perseus хориҷ шудед.",
-    hold: "Барои порчаи калонтарин {0} токени дастрас лозим аст. Бахшҳои камтар интихоб кунед ё то нав шудани саҳмия интизор шавед.",
-    short: "Барои анҷоми тарҷума шояд боз {0} токен лозим шавад.",
-    budgetRisk: "Буҷаи хидмат метавонад пеш аз анҷоми тарҷума тамом шавад.",
-    lengthRisk: "Ҷавоби модел метавонад ба ҳадди дарозӣ расад.",
-    fits: "Саҳмияи шумо барои ин интихоб бояд кофӣ бошад.",
-    estimating: "Ҳисоби сарф ва нарх…",
-    usage: "Сарфи тахминӣ",
-    cost: "Нархи тахминии хидмат",
-    available: "Ҳоло дастрас",
-    required: "Бақияи зарурӣ",
-    remaining: "Бақияи тахминӣ пас аз тарҷума",
-    rates: "{0} токени воридотӣ ва {1} токени баромадӣ бо нархи ҳадди аксар, бе кӯшишҳои такрорӣ. Бақияи зарурӣ токенҳои муваққатан бандшударо барои ҳар порча дар бар мегирад.",
-    reload: "Мақоларо аз нав бор кунед",
-    recalculate: "Ҳисоби дубора",
-    riskConfirm: "Тарҷума метавонад нотамом монад. Барои қисмҳои захирашуда токен сарф мешавад. Идома медиҳед?",
-    showActive: "Тарҷумаи ҷории шумо намоиш дода мешавад.",
-    replace: "Бо оғози тарҷумаи нав натиҷаи пешинаи ин мақола дигар барқарор намешавад. Идома медиҳед?",
-    started: "Тарҷума оғоз шуд. Бастани саҳифа тарҷумаро қатъ намекунад.",
-    OUTPUT_STRUCTURE_LOSS: "Сохтор ё истинодҳо тасдиқ нашуданд. Пешнависро бо асл муқоиса кунед.",
-    OUTPUT_CONTENT_LOSS: "Як қисми матн дар натиҷа нест. Викиматнро аз нав созед ё пешнавис гиред.",
-    GENERATION_FAILED: "Сохтани викиматн ноком шуд. Тарҷумаҳои захирашуда дастрасанд.",
-    retryGeneration: "Аз нав сохтани викиматн",
-    generationHint: "Ҳамаи тарҷумаҳо захира шудаанд. Бозсозии мақола токен сарф намекунад.",
-    requestDraft: "Гирифтани беҳтарин пешнависи дастрас",
-    unverified: "Пешнависи тасдиқнашуда",
-    draftReview: "Пешнавис тасдиқ нашуд. Истинодҳо, пайвандҳо, қолабҳо ва тартиби бахшҳоро бо асл санҷед. Шумораи порчаҳо ба забони аслӣ: {0}.",
-    textOnlyReview: "Танҳо матн дастрас аст. Сохтор ва истинодҳо барқарор нашуданд. Пеш аз истифода викиматнро аз нав созед. Шумораи порчаҳо ба забони аслӣ: {0}.",
-    finalizeConfirm: "Пешнавис бе сарфи токен омода шавад? Порчаҳои тарҷуманашуда ба забони аслӣ мемонанд. Сохтор шояд нопурра бошад ё танҳо матн дастрас шавад. То анҷоми муҳлат боз кӯшиш карда метавонед.",
-    cancelRequested: "Дархости бекоркунӣ фиристода шуд.",
-    assembling: "Пешнавис бе дархости нав ба модел омода мешавад.",
-    retrying: "Кӯшиши такрорӣ оғоз шуд.",
-    copied: "Викиматн нусхабардорӣ шуд. Пеш аз истифода матн ва манбаъҳоро санҷед.",
-    downloaded: "Боргирӣ оғоз шуд. Пеш аз истифода матн ва манбаъҳоро санҷед.",
-    close: "Пӯшидан ×",
-    connected: "Ҳисоб пайваст аст",
-    logout: "Хуруҷ",
-    checkQuota: "Навсозии саҳмия",
-    loading: "Дарёфти вазъ…",
-    active: "Тарҷумаи дигар идома дорад. То анҷоми он интизор шавед ё онро бекор кунед.",
-    login: "Воридшавӣ ба Perseus",
-    loginHint: "Барои оғоз ва пайгирии тарҷума бо ҳисоби Викимедиа ворид шавед.",
-    wikimedia: "Воридшавӣ бо Викимедиа",
-    handoff: "Пас аз воридшавӣ шумо худкор бармегардед. Дар акси ҳол рамзи равзанаро ворид кунед.",
-    code: "Рамзи якдафъаинаи воридшавӣ",
-    submit: "Фиристодани рамз",
-    status: "Вазъи тарҷума",
-    progress: "Рафти тарҷума",
-    units: "Порчаҳои тарҷумашуда: {0} аз {1}.",
-    cancel: "Бекор кардани тарҷума",
-    retryRemaining: "Кӯшиши дубора барои қисмҳои боқимонда",
-    retry: "Кӯшиши дубора",
-    retryHint: "Кӯшиши такрорӣ метавонад токен сарф кунад. Метавонед қисмҳои тарҷуманашударо бе харҷи иловагӣ бо забони аслӣ нигоҳ доред.",
-    finish: "Анҷом бо матни аслӣ",
-    ai: "Ин викиматнро зеҳни сунъӣ таҳия кардааст. Он ҳанӯз бозбинӣ нашудааст.",
-    preparing: "Омодасозии натиҷа…",
-    outputFailed: "Гирифтани натиҷа муяссар нашуд.",
-    fetchAgain: "Гирифтани дубораи натиҷа",
-    copy: "Нусхабардории викиматн",
-    download: "Боргирии article.wiki",
-    expired: "Муҳлати натиҷа гузашт.",
-    newJob: "Тарҷумаи нави ин мақола",
-    details: "Намоиши тафсилот",
-    noEvents: "Ҳанӯз рӯйдоде нест.",
-    current: "Тарҷумаи ин мақола",
-    mainOnly: "Танҳо мақолаҳои фазои номҳои асосӣ тарҷума мешаванд. Тарҷумаи ҷориро дар боло идора кунед.",
-    inspecting: "Санҷиши мақола…",
-    namespace: "Ин саҳифа дар фазои номҳои мақолаҳо нест.",
-    redirect: "Саҳифаҳои масирро тарҷума кардан имкон надорад.",
-    disambiguation: "Саҳифаҳои маъноҳои гуногун тарҷума намешаванд.",
-    unsupported: "Ин мақоларо тарҷума кардан имкон надорад.",
-    target: "Забони тарҷумаро интихоб кунед",
-    equivalent: "Мақолаи ҳамсон мавҷуд аст: ",
-    sections: "Бахшҳо барои тарҷума",
-    lead: "Муқаддима",
-    select: "Ҳадди ақал як порчаро интихоб кунед.",
-    disclosure: "Ҳисоб ройгон аст. Ҳангоми оғоз матни интихобшуда ба хидмати зеҳни сунъӣ фиристода мешавад. Танҳо тарҷумаҳои санҷида ва захирашуда аз саҳмияи шумо кам мешаванд. Ислоҳи худкор ройгон аст.",
-    start: "Оғози тарҷума",
-    untitled: "Бахши беном",
-    own: "Матни худи ин бахш",
-    language: "Забони интерфейс",
-    saveError: "Забон танҳо дар ин браузер захира шуд. Ҳамоҳангсозиро дубора санҷед.",
-    localError: "Захира дар браузер дастрас нест. Забон шояд дар ин дастгоҳ нигоҳ дошта нашавад.",
-    account: "Ҳисоб: {0}",
-    request: "Рамзи дархост: {0}",
-    estimate: "Ҳисоби тарҷума · {0} порча",
-    tokens: "{0} токен",
-    usd: "{0} доллари ИМА",
-    links: "Пайвандҳои мувофиқ: {0}",
-    categories: "Гурӯҳҳои мувофиқ: {0}",
-    translated: "Порча тарҷума шуд",
-    chunkFail: "Тарҷумаи порча ноком шуд",
-    warning: "Огоҳӣ",
-    diagnostics: "Тафсилоти аслии техникӣ",
-    JOB_NOT_RETRYABLE: "Ин тарҷумаро такрор кардан имкон надорад.",
-    MODEL_NOT_ALLOWED: "Модел барои забони интихобшуда дастрас нест."
-  };
-
   // src/i18n/messages.js
-  var catalogs = { en: en_default, fa: fa_default, tg: tg_default };
-  var languages = { en: "English", fa: "فارسی", tg: "Тоҷикӣ" };
-  var supported = (value) => typeof value === "string" && Object.hasOwn(languages, value);
-  function msg(lang = "fa", key, ...values) {
-    return catalogs[lang][key].replace(/\{(\d+)\}/g, (_, n) => String(values[n]));
+  var messages = en_default;
+  function msg(key, ...values) {
+    return messages[key].replace(/\{(\d+)\}/g, (_, n) => String(values[n]));
   }
 
   // src/api.js
@@ -541,7 +184,7 @@
   function apiBase(raw) {
     const url = new URL(raw || DEFAULT_API_BASE);
     if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
-      throw new Error(msg("fa", "invalidOrigin"));
+      throw new Error(msg("invalidOrigin"));
     }
     return url.origin;
   }
@@ -719,15 +362,15 @@
     [/^Custom user prompt/, "ignoredPrompt"],
     [/citation|registry/i, "citationWarning"]
   ];
-  function warningText(value, lang) {
+  function warningText(value) {
     const match = warningRules.find(([pattern]) => pattern.test(value));
-    return msg(lang, match?.[1] ?? "warning");
+    return msg(match?.[1] ?? "warning");
   }
-  function eventText(event, lang) {
+  function eventText(event) {
     if (event.level === "warn" && event.code.startsWith("STAGE_"))
-      return warningText(event.message, lang);
+      return warningText(event.message);
     const match = /Resolved (\d+\/\d+) (links|categories)/i.exec(event.message);
-    if (match) return msg(lang, match[2].toLowerCase(), match[1]);
+    if (match) return msg(match[2].toLowerCase(), match[1]);
     const keys = {
       JOB_STARTED: "parsing",
       JOB_COMPLETED: "completed",
@@ -747,58 +390,55 @@
       "STAGE_GENERATE-WIKITEXT": "generating"
     };
     return msg(
-      lang,
       Object.hasOwn(keys, event.code) ? keys[event.code] : event.level === "warn" ? "warning" : "processing"
     );
   }
-  function quotaMessage(quota, lang = "fa") {
-    const number = (value) => value.toLocaleString(lang);
-    const reset = new Date(quota.resetsAt).toLocaleString(lang, {
+  function quotaMessage(quota) {
+    const number = (value) => value.toLocaleString("en");
+    const reset = new Date(quota.resetsAt).toLocaleString("en", {
       month: "long",
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit"
     });
     return msg(
-      lang,
       "quota",
       number(quota.limit),
       number(quota.available),
       number(quota.reserved),
       number(quota.spent),
       reset
-    ) + (quota.serviceAvailable ? "" : ` ${msg(lang, "noBudget").trim()}`);
+    ) + (quota.serviceAvailable ? "" : ` ${msg("noBudget").trim()}`);
   }
-  function errorText(error, lang = "fa") {
+  function errorText(error) {
     const code = error?.code === "UNAUTHORIZED" ? "INVALID_SESSION" : error?.code;
-    if (typeof code === "string" && /^[A-Z_]+$/.test(code) && Object.hasOwn(catalogs.en, code))
-      return msg(lang, code);
+    if (typeof code === "string" && /^[A-Z_]+$/.test(code) && Object.hasOwn(messages, code))
+      return msg(code);
     if (error && error.name === "AbortError") {
-      return msg(lang, "slow");
+      return msg("slow");
     }
     if (error && error.name === "NotAllowedError") {
-      return msg(lang, "clipboard");
+      return msg("clipboard");
     }
     if (error instanceof TypeError) {
-      return msg(lang, "connection");
+      return msg("connection");
     }
-    return msg(lang, "failure");
+    return msg("failure");
   }
-  function deliveryMessage(job, lang = "fa") {
+  function deliveryMessage(job) {
     if (job.outputQuality === "unverified") {
       return msg(
-        lang,
         job.textOnly ? "textOnlyReview" : "draftReview",
         job.fallbackCount ?? 0
       );
     }
     if (job.outputQuality === "partial") {
       const remaining = job.fallbackCount ?? job.counts.totalUnits - job.counts.translatedUnits;
-      return msg(lang, "partialReview", remaining);
+      return msg("partialReview", remaining);
     }
-    return msg(lang, "review");
+    return msg("review");
   }
-  function stageText(stage, lang = "fa") {
+  function stageText(stage) {
     return [
       "queued",
       "parsing",
@@ -813,19 +453,19 @@
       "cancelled",
       "retrying",
       "expired"
-    ].includes(stage) ? msg(lang, stage) : msg(lang, "processing");
+    ].includes(stage) ? msg(stage) : msg("processing");
   }
-  function estimateAdvice(estimate, lang = "fa") {
+  function estimateAdvice(estimate) {
     if (estimate.blockedBy === "TOKEN_QUOTA_EXHAUSTED") {
-      return msg(lang, "hold", estimate.largestHold.toLocaleString(lang));
+      return msg("hold", estimate.largestHold.toLocaleString("en"));
     }
-    if (estimate.blockedBy) return errorText({ code: estimate.blockedBy }, lang);
+    if (estimate.blockedBy) return errorText({ code: estimate.blockedBy });
     const warnings = [];
     if (estimate.shortfall)
-      warnings.push(msg(lang, "short", estimate.shortfall.toLocaleString(lang)));
-    if (estimate.serviceRisk) warnings.push(msg(lang, "budgetRisk"));
-    if (estimate.outputLimited) warnings.push(msg(lang, "lengthRisk"));
-    return warnings.join(" ") || msg(lang, "fits");
+      warnings.push(msg("short", estimate.shortfall.toLocaleString("en")));
+    if (estimate.serviceRisk) warnings.push(msg("budgetRisk"));
+    if (estimate.outputLimited) warnings.push(msg("lengthRisk"));
+    return warnings.join(" ") || msg("fits");
   }
 
   // src/ui/dom.js
@@ -981,10 +621,8 @@
     if (!canStart(app)) return;
     const { key, estimate } = app.preview;
     const acceptQuotaRisk = estimate.status === "risk";
-    if (acceptQuotaRisk && !app.win.confirm(
-      `${estimateAdvice(estimate, app.lang)}
-${app.text("riskConfirm")}`
-    ))
+    if (acceptQuotaRisk && !app.win.confirm(`${estimateAdvice(estimate)}
+${app.text("riskConfirm")}`))
       return;
     app.busy = true;
     app.error = "";
@@ -1052,8 +690,6 @@ ${app.text("riskConfirm")}`
   var SESSION_KEY = "perseus-toolforge-session-v1";
   function clearSession(app) {
     app.token = null;
-    app.languageRevision++;
-    app.savingLanguage = app.syncError = app.awaitingAccount = false;
     app.user = null;
     app.quota = null;
     app.currentJob = null;
@@ -1079,7 +715,7 @@ ${app.text("riskConfirm")}`
   function startLogin(app) {
     if (app.loginPopup) return;
     app.error = "";
-    const url = app.api.base + "/auth/login?origin=" + encodeURIComponent(app.win.location.origin) + "&lang=" + app.lang;
+    const url = app.api.base + "/auth/login?origin=" + encodeURIComponent(app.win.location.origin) + "&lang=en";
     const popup = app.win.open(url, "perseus-auth", "width=520,height=640");
     if (!popup) {
       app.error = "popup";
@@ -1146,91 +782,6 @@ ${app.text("riskConfirm")}`
       app.busy = false;
       app.notice = "signedOut";
       app.render();
-    }
-  }
-
-  // src/preferences.js
-  var LANG_KEY = "perseus-interface-language-v1";
-  function cacheLanguage(app, lang) {
-    app.lang = lang;
-    try {
-      app.win.localStorage.setItem(LANG_KEY, lang);
-      app.storageError = false;
-    } catch (_) {
-      app.storageError = true;
-    }
-  }
-  function changeLanguage(app, lang) {
-    if (!supported(lang)) return;
-    app.explicitLanguage = true;
-    app.languageRevision++;
-    cacheLanguage(app, lang);
-    if (!app.user) app.awaitingAccount = true;
-    if (app.user) saveLanguage(app);
-    app.render();
-  }
-  function saveLanguage(app) {
-    const lang = app.lang, userId = app.user.id, revision = app.languageRevision;
-    app.syncError = false;
-    app.savingLanguage = true;
-    const current = () => app.user?.id === userId && app.languageRevision === revision;
-    const pendingKey = `${LANG_KEY}-pending-${userId}`;
-    try {
-      app.win.localStorage.setItem(pendingKey, lang);
-    } catch (_) {
-    }
-    app.languageWrite = app.languageWrite.then(async () => {
-      if (!current()) return;
-      try {
-        await app.api.request("/v1/me/language", {
-          method: "POST",
-          body: { language: lang },
-          keepalive: true
-        });
-        try {
-          if (app.win.localStorage.getItem(pendingKey) === lang)
-            app.win.localStorage.removeItem(pendingKey);
-        } catch (_) {
-        }
-      } catch (_) {
-        if (current()) app.syncError = true;
-      } finally {
-        if (current()) {
-          app.savingLanguage = false;
-          app.render();
-        }
-      }
-    });
-    return app.languageWrite;
-  }
-  function initializeLanguage(app) {
-    app.lang = "fa";
-    app.languageRevision = 0;
-    app.languageWrite = Promise.resolve();
-    try {
-      const saved = app.win.localStorage.getItem(LANG_KEY);
-      if (supported(saved)) {
-        app.lang = saved;
-        app.explicitLanguage = true;
-      }
-    } catch (_) {
-    }
-  }
-  function restoreLanguage(app, user, revision, canLoad) {
-    if (app.awaitingAccount) {
-      app.awaitingAccount = false;
-      saveLanguage(app);
-    } else if (canLoad && revision === app.languageRevision && !app.savingLanguage) {
-      let pending;
-      try {
-        pending = app.win.localStorage.getItem(`${LANG_KEY}-pending-${user.id}`);
-      } catch (_) {
-      }
-      if (supported(pending)) {
-        cacheLanguage(app, pending);
-        saveLanguage(app);
-      } else if (supported(user.language)) cacheLanguage(app, user.language);
-      else if (user.language === null && app.explicitLanguage) saveLanguage(app);
     }
   }
 
@@ -1351,7 +902,7 @@ ${app.text("riskConfirm")}`
     const heading = make("p", "perseus-job-title");
     heading.append(
       make("bdi", "", job.source.title),
-      app.lang === "fa" ? " ← " : " → ",
+      " → ",
       app.text(TARGETS[job.targetWiki])
     );
     box.append(heading);
@@ -1359,7 +910,7 @@ ${app.text("riskConfirm")}`
       make(
         "p",
         "",
-        `${stageText(job.stage, app.lang)} · ${(job.progress / 100).toLocaleString(app.lang, { style: "percent" })}`
+        `${stageText(job.stage)} · ${(job.progress / 100).toLocaleString("en", { style: "percent" })}`
       )
     );
     const progress = make("progress", "perseus-progress");
@@ -1374,24 +925,20 @@ ${app.text("riskConfirm")}`
           "perseus-muted",
           app.text(
             "units",
-            job.counts.translatedUnits.toLocaleString(app.lang),
-            job.counts.totalUnits.toLocaleString(app.lang)
+            job.counts.translatedUnits.toLocaleString("en"),
+            job.counts.totalUnits.toLocaleString("en")
           )
         )
       );
     }
     if (job.error) {
       box.append(
-        make(
-          "p",
-          "perseus-error",
-          `${errorText(job.error, app.lang)} (${job.error.code})`
-        )
+        make("p", "perseus-error", `${errorText(job.error)} (${job.error.code})`)
       );
     }
     (job.warnings || []).forEach((warning) => {
       const note = make("details", "perseus-note");
-      note.append(make("summary", "", warningText(warning, app.lang)));
+      note.append(make("summary", "", warningText(warning)));
       const raw = make("p", "", warning);
       raw.dir = "auto";
       note.append(raw);
@@ -1434,7 +981,7 @@ ${app.text("riskConfirm")}`
       make(
         "p",
         job.outputQuality === "complete" ? "perseus-success" : "perseus-note",
-        deliveryMessage(job, app.lang)
+        deliveryMessage(job)
       )
     );
     box.append(make("p", "perseus-muted", app.text("ai")));
@@ -1483,7 +1030,7 @@ ${app.text("riskConfirm")}`
     details.append(summary);
     const log = make("pre", "perseus-log");
     log.textContent = app.events.length ? app.events.map(
-      (event) => new Date(event.createdAt).toLocaleTimeString(app.lang) + " — " + eventText(event, app.lang)
+      (event) => new Date(event.createdAt).toLocaleTimeString("en") + " — " + eventText(event)
     ).join("\n") : app.text("noEvents");
     details.append(log);
     if (app.events.length) {
@@ -1551,14 +1098,14 @@ ${JSON.stringify(event.data)}` : "")
     const panel = make("div", "perseus-estimate");
     panel.setAttribute("role", "status");
     if (state.error) {
-      panel.append(make("p", "perseus-error", errorText(state.error, app.lang)));
+      panel.append(make("p", "perseus-error", errorText(state.error)));
     } else if (!state.estimate) {
       panel.append(make("p", "perseus-muted", app.text("estimating")));
       return panel;
     } else {
       const e = state.estimate;
-      const number = (value) => value.toLocaleString(app.lang);
-      const cost = (e.estimatedCostMicros / 1e6).toLocaleString(app.lang, {
+      const number = (value) => value.toLocaleString("en");
+      const cost = (e.estimatedCostMicros / 1e6).toLocaleString("en", {
         maximumFractionDigits: 6
       });
       panel.append(make("strong", "", app.text("estimate", number(e.chunks))));
@@ -1584,7 +1131,7 @@ ${JSON.stringify(event.data)}` : "")
         make(
           "p",
           e.status === "fits" ? "perseus-success" : e.status === "risk" ? "perseus-note" : "perseus-error",
-          estimateAdvice(e, app.lang)
+          estimateAdvice(e)
         )
       );
     }
@@ -1744,33 +1291,17 @@ ${JSON.stringify(event.data)}` : "")
   }
 
   // src/ui/panel.js
-  function languagePicker(app) {
-    const label = make("label", "perseus-language", app.text("language"));
-    const picker = make("select");
-    picker.dataset.focus = "language";
-    for (const [code, name] of Object.entries(languages)) {
-      const option = make("option", "", name);
-      option.value = code;
-      option.lang = code;
-      option.dir = code === "fa" ? "rtl" : "ltr";
-      option.selected = code === app.lang;
-      picker.append(option);
-    }
-    picker.addEventListener("change", () => changeLanguage(app, picker.value));
-    label.append(picker);
-    return label;
-  }
   function renderPanel(app) {
     if (!app.panel || !app.open) return;
-    app.root.lang = app.panel.lang = app.lang;
-    app.root.dir = app.panel.dir = app.lang === "fa" ? "rtl" : "ltr";
+    app.root.lang = app.panel.lang = "en";
+    app.root.dir = app.panel.dir = "ltr";
     app.panel.setAttribute("aria-label", app.text("panel"));
     const scrollTop = app.panel.querySelector(".perseus-body")?.scrollTop || 0;
     const active = document.activeElement;
     const focusKey = app.panel.contains(active) && active.dataset?.focus;
     const oldLog = app.panel.querySelector(".perseus-log");
     const logScroll = oldLog?.scrollTop;
-    if (app.headerLanguage !== app.lang) {
+    if (!app.panel.querySelector(".perseus-header")) {
       const header = make("div", "perseus-header");
       const title = make("h2", "", "Perseus");
       const close = button(
@@ -1779,11 +1310,8 @@ ${JSON.stringify(event.data)}` : "")
         "perseus-close",
         "close"
       );
-      header.append(title, languagePicker(app), close);
-      app.headerLanguage = app.lang;
-      const oldHeader = app.panel.querySelector(".perseus-header");
-      if (oldHeader) oldHeader.replaceWith(header);
-      else app.panel.prepend(header);
+      header.append(title, close);
+      app.panel.prepend(header);
     }
     const body = make("div", "perseus-body");
     appendNotices(app, body);
@@ -1813,25 +1341,13 @@ ${JSON.stringify(event.data)}` : "")
     if (newLog && logScroll != null) newLog.scrollTop = logScroll;
   }
   function appendNotices(app, body) {
-    if (app.storageError)
-      body.append(make("p", "perseus-note", app.text("localError")));
-    if (app.syncError)
-      body.append(
-        make("p", "perseus-error", app.text("saveError")),
-        button(
-          app.text("retry"),
-          () => changeLanguage(app, app.lang),
-          "perseus-button",
-          "sync"
-        )
-      );
     if (app.notice)
       body.append(make("p", "perseus-notice", app.text(app.notice)));
     if (app.error) {
       const error = make(
         "p",
         "perseus-error",
-        typeof app.error === "string" ? app.text(app.error) : errorText(app.error, app.lang) + (app.error.requestId ? ` ${app.text("request", app.error.requestId)}` : "")
+        typeof app.error === "string" ? app.text(app.error) : errorText(app.error) + (app.error.requestId ? ` ${app.text("request", app.error.requestId)}` : "")
       );
       error.setAttribute("role", "alert");
       body.append(error);
@@ -1855,7 +1371,7 @@ ${JSON.stringify(event.data)}` : "")
     );
     body.append(account);
     if (app.quota) {
-      body.append(make("p", "perseus-muted", quotaMessage(app.quota, app.lang)));
+      body.append(make("p", "perseus-muted", quotaMessage(app.quota)));
       if (quotaBlocked(app.quota)) {
         body.append(
           button(
@@ -1875,7 +1391,6 @@ ${JSON.stringify(event.data)}` : "")
     constructor(win) {
       this.win = win;
       this.mw = win.mw;
-      initializeLanguage(this);
       this.wiki = sourceWikiFromHost(win.location.hostname);
       this.title = String(this.mw.config.get("wgPageName") || "").replace(
         /_/g,
@@ -1926,7 +1441,7 @@ ${JSON.stringify(event.data)}` : "")
       this.loginTimer = null;
     }
     text(key, ...args) {
-      return msg(this.lang, key, ...args);
+      return msg(key, ...args);
     }
     mount() {
       this.root = make("div", "perseus-root");
@@ -1941,8 +1456,8 @@ ${JSON.stringify(event.data)}` : "")
       this.launcher.setAttribute("aria-expanded", "false");
       this.panel = make("aside", "perseus-panel");
       this.panel.id = "perseus-gadget-panel";
-      this.root.lang = this.lang;
-      this.root.dir = this.lang === "fa" ? "rtl" : "ltr";
+      this.root.lang = "en";
+      this.root.dir = "ltr";
       this.panel.hidden = true;
       this.root.append(this.launcher, this.panel);
       document.body.appendChild(this.root);
@@ -1974,11 +1489,10 @@ ${JSON.stringify(event.data)}` : "")
       this.error = "";
       this.render();
       try {
-        const revision = this.languageRevision, token = this.token, canLoad = !this.savingLanguage && !this.syncError;
+        const token = this.token;
         const me = await this.api.request("/v1/me");
         if (token !== this.token) return;
         this.user = me.user;
-        restoreLanguage(this, me.user, revision, canLoad);
         this.quota = me.quota || null;
         this.render();
         this.activeJob = me.activeJob;

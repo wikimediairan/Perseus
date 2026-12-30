@@ -40,7 +40,7 @@ stale. CI runs this check before the workspace tests and builds.
 | [api.js](src/api.js), [auth.js](src/auth.js) | Validate the API origin, send requests, manage OAuth and clear sessions. |
 | [wiki.js](src/wiki.js), [source.js](src/source.js), [selection.js](src/selection.js) | Identify articles, inspect revisions and manage the section tree. |
 | [estimates.js](src/estimates.js), [jobs.js](src/jobs.js), [output.js](src/output.js) | Quote the current selection, run and recover jobs, and deliver output. |
-| [preferences.js](src/preferences.js), [i18n/](src/i18n/) | Synchronize language choices, format messages and maintain one catalog per language. |
+| [i18n/](src/i18n/) | Format English UI messages, errors, estimates and events. |
 | [ui/](src/ui/), [styles/](src/styles/) | Build DOM elements and style each part of the panel. |
 
 Feature functions receive the controller as `app`. Pass a small fake with
@@ -49,27 +49,14 @@ Keep new network requests behind `app.api.request` and handle stale responses
 before updating the view. Keep the selection key and estimate request bound
 to the same revision, target and sections.
 
-For a new label, add the same key and numbered placeholders to `en.js`,
-`fa.js` and `tg.js` in `src/i18n/`. Resolve the label at render time with
-`app.text(key, ...values)` so an open panel can change language. Add new
-styles under `#perseus-gadget-root` and import them in [index.css](src/index.css).
+For a new label, add a key with numbered placeholders to [en.js](src/i18n/en.js)
+and render it with `app.text(key, ...values)`. Add new styles under
+`#perseus-gadget-root` and import them in [index.css](src/index.css).
 
 ## Interface language
 
-Use the selector in the panel header before or after signing in. The interface
-defaults to Persian (RTL). English and Tajik (Cyrillic) use LTR. Changing the
-interface preserves the translation target, selected sections and current job.
-
-The gadget remembers the choice in browser storage for this Wikipedia origin.
-After sign-in, the saved Perseus account preference takes precedence unless
-you just chose a language in the open panel. If the account has no preference
-yet, the gadget saves the local choice. Failed writes can be retried from
-the panel and are retried on the next account refresh after a reload.
-The account preference is independent of the tab's login session.
-
-Deploy the backend with migration `003_interface_language.sql` before updating
-the script. Authenticated requests read `user.language` from `GET /v1/me` and
-save `{"language":"tg"}` (or `en`, `fa`) through `POST /v1/me/language`.
+The gadget interface is English-only (LTR), and the OAuth sign-in popup requests
+`lang=en`. Translation target selection remains Persian (`fa`) and Tajik (`tg`).
 
 ## Configure and install as a global User Script
 
@@ -133,8 +120,8 @@ first distribution stage; this repository does not publish it automatically.
    wiki page, URL, localStorage, or the article.
 3. The API inspects the current article and gives a heading tree. The user
    explicitly selects Persian (`fa`) or Tajik (`tg`). Lead and all sections
-   begin selected. A parent branch toggle affects descendants; “متن این بخش”
-   controls the parent's own prose independently.
+   begin selected. A parent branch toggle affects descendants; “This section’s
+   own text” controls the parent's own prose independently.
 4. A job is created with the inspected source revision pinned. The client
    polls the durable job and events every 2.5 seconds while the panel is open.
    Closing the panel or tab does not cancel the server job. On return, it
@@ -195,7 +182,7 @@ It renders backend content as text and never executes it.
 
 Before publication, check the two generated files in a real Wikipedia
 session with a staging backend. Exercise OAuth popup and manual sign-in,
-CORS/CSP, keyboard navigation, all three languages, clipboard permissions,
+CORS/CSP, keyboard navigation, clipboard permissions,
 download, reload and multiple tabs on Vector, Vector 2022, Monobook and Minerva.
 
 The backend still has documented correctness and concurrency gaps in

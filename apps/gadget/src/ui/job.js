@@ -64,7 +64,7 @@ function appendProgress(app, box, job) {
   const heading = make("p", "perseus-job-title");
   heading.append(
     make("bdi", "", job.source.title),
-    app.lang === "fa" ? " ← " : " → ",
+    " → ",
     app.text(TARGETS[job.targetWiki]),
   );
   box.append(heading);
@@ -72,7 +72,7 @@ function appendProgress(app, box, job) {
     make(
       "p",
       "",
-      `${stageText(job.stage, app.lang)} · ${(job.progress / 100).toLocaleString(app.lang, { style: "percent" })}`,
+      `${stageText(job.stage)} · ${(job.progress / 100).toLocaleString("en", { style: "percent" })}`,
     ),
   );
   const progress = make("progress", "perseus-progress");
@@ -87,25 +87,21 @@ function appendProgress(app, box, job) {
         "perseus-muted",
         app.text(
           "units",
-          job.counts.translatedUnits.toLocaleString(app.lang),
-          job.counts.totalUnits.toLocaleString(app.lang),
+          job.counts.translatedUnits.toLocaleString("en"),
+          job.counts.totalUnits.toLocaleString("en"),
         ),
       ),
     );
   }
   if (job.error) {
     box.append(
-      make(
-        "p",
-        "perseus-error",
-        `${errorText(job.error, app.lang)} (${job.error.code})`,
-      ),
+      make("p", "perseus-error", `${errorText(job.error)} (${job.error.code})`),
     );
   }
   (job.warnings || []).forEach((warning) => {
     const note = make("details", "perseus-note");
 
-    note.append(make("summary", "", warningText(warning, app.lang)));
+    note.append(make("summary", "", warningText(warning)));
     const raw = make("p", "", warning);
     raw.dir = "auto";
     note.append(raw);
@@ -158,7 +154,7 @@ function appendOutput(app, box, actions, job) {
     make(
       "p",
       job.outputQuality === "complete" ? "perseus-success" : "perseus-note",
-      deliveryMessage(job, app.lang),
+      deliveryMessage(job),
     ),
   );
   box.append(make("p", "perseus-muted", app.text("ai")));
@@ -211,9 +207,9 @@ function renderDetails(app) {
     ? app.events
         .map(
           (event) =>
-            new Date(event.createdAt).toLocaleTimeString(app.lang) +
+            new Date(event.createdAt).toLocaleTimeString("en") +
             " — " +
-            eventText(event, app.lang),
+            eventText(event),
         )
         .join("\n")
     : app.text("noEvents");

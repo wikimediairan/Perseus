@@ -3,7 +3,6 @@ import { clearSession, SESSION_KEY } from "./auth.js";
 import { clearEstimate, syncEstimate } from "./estimates.js";
 import { msg } from "./i18n/messages.js";
 import { refreshJob, schedulePoll, setJob, stopPoll } from "./jobs.js";
-import { initializeLanguage, restoreLanguage } from "./preferences.js";
 import { canInspect, inspectSource } from "./source.js";
 import { button, make } from "./ui/dom.js";
 import { renderPanel } from "./ui/panel.js";
@@ -14,7 +13,6 @@ export class Gadget {
   constructor(win) {
     this.win = win;
     this.mw = win.mw;
-    initializeLanguage(this);
     this.wiki = sourceWikiFromHost(win.location.hostname);
     this.title = String(this.mw.config.get("wgPageName") || "").replace(
       /_/g,
@@ -65,7 +63,7 @@ export class Gadget {
   }
 
   text(key, ...args) {
-    return msg(this.lang, key, ...args);
+    return msg(key, ...args);
   }
 
   mount() {
@@ -81,8 +79,8 @@ export class Gadget {
     this.launcher.setAttribute("aria-expanded", "false");
     this.panel = make("aside", "perseus-panel");
     this.panel.id = "perseus-gadget-panel";
-    this.root.lang = this.lang;
-    this.root.dir = this.lang === "fa" ? "rtl" : "ltr";
+    this.root.lang = "en";
+    this.root.dir = "ltr";
     this.panel.hidden = true;
     this.root.append(this.launcher, this.panel);
     document.body.appendChild(this.root);
@@ -117,13 +115,10 @@ export class Gadget {
     this.error = "";
     this.render();
     try {
-      const revision = this.languageRevision,
-        token = this.token,
-        canLoad = !this.savingLanguage && !this.syncError;
+      const token = this.token;
       const me = await this.api.request("/v1/me");
       if (token !== this.token) return;
       this.user = me.user;
-      restoreLanguage(this, me.user, revision, canLoad);
       this.quota = me.quota || null;
       this.render();
       this.activeJob = me.activeJob;

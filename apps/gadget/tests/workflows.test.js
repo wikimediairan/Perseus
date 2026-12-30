@@ -44,7 +44,6 @@ test("OAuth messages must match both the popup and the backend origin", async (t
   const calls = [];
   const app = {
     win,
-    lang: "en",
     render() {},
     refresh() {},
     api: {

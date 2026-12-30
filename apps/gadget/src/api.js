@@ -11,7 +11,7 @@ export function apiBase(raw) {
     url.search ||
     url.hash
   ) {
-    throw new Error(msg("fa", "invalidOrigin"));
+    throw new Error(msg("invalidOrigin"));
   }
   return url.origin;
 }

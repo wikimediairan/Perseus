@@ -183,10 +183,6 @@ export default {
   start: "Start translation",
   untitled: "Untitled section",
   own: "This section’s own text",
-  language: "Interface language",
-  saveError: "Language saved on this browser only. Retry account sync.",
-  localError:
-    "Browser storage unavailable. This device may forget the language.",
   account: "Account: {0}",
   request: "Request ID: {0}",
   estimate: "Translation estimate · {0} chunks",
