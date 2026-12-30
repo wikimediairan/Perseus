@@ -189,6 +189,8 @@ export interface GadgetCodeRecord {
   redeemedAt: string | null;
 }
 
+export type OutputQuality = "complete" | "partial" | "unverified";
+
 export interface JobView {
   id: string;
   status: JobStatus;
@@ -213,14 +215,20 @@ export interface JobView {
   outputAvailable: boolean;
   canRetry: boolean;
   canFinalizePartial: boolean;
-  outputQuality: "none" | "partial" | "complete";
+  outputQuality: "none" | OutputQuality;
+  textOnly: boolean;
+  fallbackCount: number;
+  validationIssue: string | null;
 }
 
 export interface OutputView {
-  outputQuality: "partial" | "complete";
+  outputQuality: OutputQuality;
+  textOnly: boolean;
+  fallbackCount: number;
+  validationIssue: string | null;
   jobId: string;
   wikitext: string;
-  filename: "article.wiki";
+  filename: "article.wiki" | "partial.wiki" | "unverified.wiki";
   completedAt: string;
   expiresAt: string;
   warnings: string[];

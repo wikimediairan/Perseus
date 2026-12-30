@@ -1,16 +1,29 @@
 import type {
   JobRecord,
   JobView,
+  OutputQuality,
   SectionNode,
   SectionSelection,
 } from "../domain/types.js";
-import { partialErrors, permanentFailures } from "../quota.js";
+import { permanentFailures } from "../quota.js";
+
+export function outputQuality(job: JobRecord): OutputQuality {
+  const quality = job.resultMeta?.quality;
+  return quality === "partial" || quality === "unverified"
+    ? quality
+    : "complete";
+}
 
 export function toJobView(job: JobRecord): JobView {
+  const quality = outputQuality(job);
+  const retryableDraft =
+    job.status === "completed" && job.resultMeta?.recoverable === true;
+  const live = !job.expiresAt || Date.parse(job.expiresAt) > Date.now();
   const outputAvailable =
-    job.status === "completed" &&
+    (job.status === "completed" ||
+      (job.status === "failed" && quality !== "complete")) &&
     job.resultWikitext !== null &&
-    (!job.expiresAt || new Date(job.expiresAt).getTime() > Date.now());
+    live;
 
   return {
     id: job.id,
@@ -43,20 +56,26 @@ export function toJobView(job: JobRecord): JobView {
     cancelRequested: Boolean(job.cancelRequestedAt),
     outputAvailable,
     canRetry:
-      job.status === "failed" &&
-      !permanentFailures.includes(job.errorCode ?? ""),
+      live &&
+      (retryableDraft ||
+        (job.status === "failed" &&
+          !permanentFailures.includes(job.errorCode ?? ""))),
     canFinalizePartial:
       job.status === "failed" &&
       !!job.expiresAt &&
-      Date.parse(job.expiresAt) > Date.now() &&
-      partialErrors.includes(job.errorCode ?? "") &&
+      live &&
       job.translatedUnits > 0 &&
-      job.translatedUnits < job.totalUnits,
-    outputQuality: !outputAvailable
-      ? "none"
-      : job.resultMeta?.quality === "partial"
-        ? "partial"
-        : "complete",
+      job.errorCode !== "JOB_STALE" &&
+      job.errorCode !== "SOURCE_UNAVAILABLE",
+    outputQuality: outputAvailable ? quality : "none",
+    textOnly: job.resultMeta?.textOnly === true,
+    fallbackCount: Array.isArray(job.resultMeta?.fallbackIds)
+      ? job.resultMeta.fallbackIds.length
+      : 0,
+    validationIssue:
+      typeof job.resultMeta?.validationIssue === "string"
+        ? job.resultMeta.validationIssue
+        : null,
   };
 }
 

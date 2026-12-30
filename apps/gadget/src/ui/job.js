@@ -29,10 +29,10 @@ export function renderJob(app) {
         app.busy || job.status === "cancelling",
       ),
     );
-  } else if (job.status === "failed") {
-    appendRecovery(app, box, actions, job);
-  } else if (job.status === "completed" && job.outputAvailable) {
-    appendOutput(app, box, actions, job);
+  } else if (job.status === "failed" || job.status === "completed") {
+    if (job.outputAvailable) appendOutput(app, box, actions, job);
+    if (job.status === "failed" || job.canRetry)
+      appendRecovery(app, box, actions, job);
   } else if (job.status === "expired") {
     box.append(make("p", "perseus-note", app.text("expired")));
   }
@@ -114,10 +114,17 @@ function appendProgress(app, box, job) {
 }
 
 function appendRecovery(app, box, actions, job) {
+  const generationOnly =
+    job.counts.totalUnits > 0 &&
+    job.counts.translatedUnits === job.counts.totalUnits;
   if (job.canRetry !== false)
     actions.append(
       button(
-        job.canFinalizePartial ? app.text("retryRemaining") : app.text("retry"),
+        generationOnly
+          ? app.text("retryGeneration")
+          : job.counts.translatedUnits
+            ? app.text("retryRemaining")
+            : app.text("retry"),
         () => void jobAction(app, "retry"),
         "perseus-primary",
         "retry",
@@ -127,10 +134,16 @@ function appendRecovery(app, box, actions, job) {
       ),
     );
   if (job.canFinalizePartial) {
-    box.append(make("p", "perseus-note", app.text("retryHint")));
+    box.append(
+      make(
+        "p",
+        "perseus-note",
+        app.text(generationOnly ? "generationHint" : "retryHint"),
+      ),
+    );
     actions.append(
       button(
-        app.text("finish"),
+        app.text("requestDraft"),
         () => void jobAction(app, "finalize"),
         "perseus-button",
         "finalize",
@@ -144,7 +157,7 @@ function appendOutput(app, box, actions, job) {
   box.append(
     make(
       "p",
-      job.outputQuality === "partial" ? "perseus-note" : "perseus-success",
+      job.outputQuality === "complete" ? "perseus-success" : "perseus-note",
       deliveryMessage(job, app.lang),
     ),
   );

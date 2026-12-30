@@ -2,6 +2,7 @@ import {
   type Chunk,
   computeChunkFingerprint,
   getModelProfile,
+  segmentProblem,
 } from "@perseus/core";
 import type { AppConfig } from "../config.js";
 import type { Store } from "../db/store.js";
@@ -14,8 +15,11 @@ import type {
 import {
   assemble,
   createTranslator,
+  type PreparedArticle,
+  planSelectedArticle,
   prepareSelectedArticle,
 } from "../perseus/flow.js";
+import { selectSections } from "../perseus/sections.js";
 import {
   validateFinalWikitext,
   validateTranslatedChunk,
@@ -146,6 +150,117 @@ function samePlan(stored: ChunkRecord[], planned: ChunkPlan[]): boolean {
   return true;
 }
 
+// Last resort when Parsoid returns no usable article. Keep ordered prose
+// inert, since it no longer has the link, citation or template context.
+function recoverText(translations: TranslatedChunkRecord[]): string {
+  const paragraphs = translations
+    .flatMap((chunk) =>
+      chunk.units.map((unit) =>
+        unit.translatedText.replace(/⟪(?:\*|\/)?\d+⟫/g, " ").trim(),
+      ),
+    )
+    .filter(Boolean);
+  if (!paragraphs.length)
+    throw new ApiError(422, "OUTPUT_EMPTY", "No usable text remains.");
+  return validateFinalWikitext(
+    paragraphs
+      .map(
+        (text) =>
+          `<nowiki>${text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</nowiki>`,
+      )
+      .join("\n\n"),
+  );
+}
+
+async function generateOutput(
+  prepared: PreparedArticle,
+  translations: TranslatedChunkRecord[],
+  target: JobRecord["targetWiki"],
+  logger: JobLogger,
+  allowDraft: boolean,
+  rebuild: () => Promise<{ fresh: PreparedArticle; source: Element }>,
+) {
+  const stage = logger.forStage("generate-wikitext");
+  let draft: { text: string; issue: string } | undefined;
+
+  async function generate(article: PreparedArticle, source?: Element) {
+    let candidate = "";
+    try {
+      const text = await assemble(
+        article.ir,
+        article.chunks,
+        translations,
+        target,
+        stage,
+        article.needsReferencesList,
+        {
+          source,
+          onCandidate: (value) => {
+            candidate = value;
+          },
+        },
+      );
+      return {
+        wikitext: validateFinalWikitext(text, translations),
+        validationIssue: null,
+        textOnly: false,
+      };
+    } catch (error) {
+      // Preserve a structurally suspect candidate only if it includes all
+      // requested prose. A later transform can fail or return less content.
+      if (
+        allowDraft &&
+        candidate &&
+        isApiError(error) &&
+        error.code === "OUTPUT_STRUCTURE_LOSS"
+      ) {
+        try {
+          draft = {
+            text: validateFinalWikitext(candidate, translations),
+            issue: error.message,
+          };
+        } catch (validationError) {
+          if (!isApiError(validationError)) throw validationError;
+        }
+      }
+      throw error;
+    }
+  }
+
+  try {
+    return await generate(prepared);
+  } catch (error) {
+    if (!isRecoverableGenerationError(error)) throw error;
+    if (!allowDraft && !isApiError(error)) throw error;
+    // Merge mutates the document. Rebuild once from the pinned source,
+    // without link resolution or model calls.
+    const { fresh, source } = await rebuild();
+    try {
+      const result = await generate(fresh, source);
+      logger.info("Rebuilt wikitext from the saved source and translations.");
+      return result;
+    } catch (secondError) {
+      if (!allowDraft || !isRecoverableGenerationError(secondError))
+        throw error;
+      const validationIssue =
+        draft?.issue ??
+        "Text only. Wikitext reconstruction failed. Links, templates, references and layout are missing.";
+      const text = draft?.text ?? recoverText(translations);
+      return {
+        wikitext: `<!-- UNVERIFIED DRAFT: ${validationIssue} Compare with the source before use. -->\n${text}`,
+        validationIssue,
+        textOnly: !draft,
+      };
+    }
+  }
+}
+
+function isRecoverableGenerationError(error: unknown) {
+  if (isApiError(error)) return error.code.startsWith("OUTPUT_");
+  const category = (error as { category?: string } | null)?.category;
+  return category === "GenerationError" || category === "MergeError";
+}
+
 function assembleTranslations(
   plans: ChunkPlan[],
   records: ChunkRecord[],
@@ -157,8 +272,7 @@ function assembleTranslations(
     if (
       !record ||
       record.chunkId !== plan.id ||
-      (!keepSource && record.status !== "translated") ||
-      record.status === "translating"
+      (!keepSource && record.status !== "translated")
     ) {
       throw new ApiError(
         409,
@@ -171,8 +285,14 @@ function assembleTranslations(
     );
     const units = plan.units.map((unit) => {
       const saved = accepted.get(unit.nodeId);
-      if (saved) return saved;
-      if (!keepSource || record.status === "translated") {
+      if (
+        saved &&
+        (!keepSource ||
+          (saved.sourceText === unit.sourceText &&
+            !segmentProblem(unit.sourceText, saved.translatedText)))
+      )
+        return saved;
+      if (!keepSource) {
         throw new ApiError(
           409,
           "TRANSLATION_INCOMPLETE",
@@ -288,15 +408,24 @@ export async function processJob(
         ),
       );
 
-    const prepared = await prepareSelectedArticle(
-      config,
-      job.sourceHtml,
-      job.sourceTitle,
-      domainFromWiki(job.sourceWiki),
-      job.targetWiki,
-      job.selection,
-      logger.forStage("parse-with-parsoid"),
-    );
+    const prepared = keepSource
+      ? await planSelectedArticle(
+          config,
+          job.sourceHtml,
+          job.sourceTitle,
+          domainFromWiki(job.sourceWiki),
+          job.selection,
+          logger.forStage("parse-with-parsoid"),
+        )
+      : await prepareSelectedArticle(
+          config,
+          job.sourceHtml,
+          job.sourceTitle,
+          domainFromWiki(job.sourceWiki),
+          job.targetWiki,
+          job.selection,
+          logger.forStage("parse-with-parsoid"),
+        );
 
     const planned = chunkPlan(prepared.chunks);
     const stored = await store.getChunks(job.id);
@@ -320,7 +449,10 @@ export async function processJob(
     );
 
     let stop: ApiError | undefined;
-    if (!keepSource) {
+    if (
+      !keepSource &&
+      current.some((record) => record.status !== "translated")
+    ) {
       requireClaim(
         await store.updateJob(
           job.id,
@@ -625,10 +757,7 @@ export async function processJob(
       finalChunks,
       keepSource,
     );
-    if (
-      keepSource &&
-      (!fallbackIds.length || fallbackIds.length >= totalUnits)
-    ) {
+    if (keepSource && fallbackIds.length >= totalUnits) {
       throw new ApiError(
         409,
         "PARTIAL_UNAVAILABLE",
@@ -636,24 +765,49 @@ export async function processJob(
       );
     }
 
-    const wikitext = validateFinalWikitext(
-      await assemble(
-        prepared.ir,
-        chunks,
-        translations,
-        job.targetWiki,
-        logger.forStage("generate-wikitext"),
-        prepared.needsReferencesList,
-      ),
+    const { wikitext, validationIssue, textOnly } = await generateOutput(
+      prepared,
       translations,
+      job.targetWiki,
+      logger,
+      keepSource,
+      async () => {
+        if (keeper.lost || (await isCancellationRequested(store, job)))
+          throw new ClaimLost();
+        if (!job.sourceHtml)
+          throw new ApiError(409, "SOURCE_UNAVAILABLE", "Source expired.");
+        const original = selectSections(job.sourceHtml, job.selection);
+        const fresh = await planSelectedArticle(
+          config,
+          job.sourceHtml,
+          job.sourceTitle,
+          domainFromWiki(job.sourceWiki),
+          job.selection,
+          logger.forStage("generate-wikitext"),
+        );
+        if (!samePlan(finalChunks, chunkPlan(fresh.chunks)))
+          throw new ApiError(
+            409,
+            "JOB_STALE",
+            "Saved translations no longer match the source.",
+          );
+        return { fresh, source: original.root };
+      },
     );
-
+    const quality = validationIssue
+      ? "unverified"
+      : fallbackIds.length
+        ? "partial"
+        : "complete";
     const completedAt = new Date();
     const expiresAt = addHours(completedAt, config.jobRetentionHours);
     const warnings = uniqueWarnings([
+      ...(validationIssue ? [validationIssue] : []),
       ...prepared.warnings,
       ...logger.warnings,
-      ...(job.warnings ?? []),
+      ...(job.warnings ?? []).filter(
+        (warning) => warning !== job.resultMeta?.validationIssue,
+      ),
     ]);
 
     requireClaim(
@@ -661,13 +815,16 @@ export async function processJob(
         job.id,
         {
           status: "completed",
-          stage: keepSource ? "partial" : "completed",
+          stage: quality === "complete" ? "completed" : quality,
           progress: keepSource
             ? Math.floor((100 * (totalUnits - fallbackIds.length)) / totalUnits)
             : 100,
           resultWikitext: wikitext,
           resultMeta: {
-            quality: keepSource ? "partial" : "complete",
+            quality,
+            recoverable: quality !== "complete",
+            textOnly,
+            validationIssue,
             fallbackIds,
             model: config.model,
             targetWiki: job.targetWiki,
@@ -687,7 +844,7 @@ export async function processJob(
           errorMessage: null,
           completedAt: completedAt.toISOString(),
           expiresAt: expiresAt.toISOString(),
-          sourceHtml: null,
+          sourceHtml: quality === "complete" ? null : job.sourceHtml,
           leaseOwner: null,
           leaseExpiresAt: null,
         },
@@ -697,10 +854,15 @@ export async function processJob(
     await store.appendEvent(
       job.id,
       "info",
-      keepSource ? "PARTIAL_READY" : "JOB_COMPLETED",
-      keepSource
-        ? "Partial draft prepared with source-language text."
-        : "Wikitext is ready for human review.",
+      validationIssue
+        ? "DRAFT_READY"
+        : fallbackIds.length
+          ? "PARTIAL_READY"
+          : "JOB_COMPLETED",
+      validationIssue ??
+        (fallbackIds.length
+          ? "Partial draft prepared with source-language text."
+          : "Wikitext is ready for human review."),
     );
     await logger.flush();
   } catch (error) {
@@ -718,12 +880,22 @@ export async function processJob(
       ? "PARTIAL_GENERATION_FAILED"
       : isApiError(error)
         ? error.code
-        : "JOB_FAILED";
+        : (error as { category?: string })?.category === "GenerationError"
+          ? "GENERATION_FAILED"
+          : "JOB_FAILED";
+    const savedChunks = await store.getChunks(job.id);
     const failed = await store.updateJob(
       job.id,
       {
         status: "failed",
         stage: "failed",
+        translatedUnits: savedChunks.reduce(
+          (count, chunk) => count + (chunk.translated?.length ?? 0),
+          0,
+        ),
+        completedChunks: savedChunks.filter(
+          (chunk) => chunk.status === "translated",
+        ).length,
         errorCode: code,
         errorMessage: message,
         completedAt: new Date().toISOString(),

@@ -28,6 +28,7 @@ export function eventText(event, lang) {
     JOB_FAILED: "failed",
     GENERATING: "generating",
     JOB_RETRY_REQUESTED: "retrying",
+    DRAFT_READY: "unverified",
     PARTIAL_READY: "partial",
     PARTIAL_REQUESTED: "finalizing_partial",
     JOB_CANCEL_REQUESTED: "cancelRequested",
@@ -88,8 +89,16 @@ export function errorText(error, lang = "fa") {
 }
 
 export function deliveryMessage(job, lang = "fa") {
+  if (job.outputQuality === "unverified") {
+    return msg(
+      lang,
+      job.textOnly ? "textOnlyReview" : "draftReview",
+      job.fallbackCount ?? 0,
+    );
+  }
   if (job.outputQuality === "partial") {
-    const remaining = job.counts.totalUnits - job.counts.translatedUnits;
+    const remaining =
+      job.fallbackCount ?? job.counts.totalUnits - job.counts.translatedUnits;
     return msg(lang, "partialReview", remaining);
   }
   return msg(lang, "review");
@@ -103,6 +112,7 @@ export function stageText(stage, lang = "fa") {
     "generating",
     "finalizing_partial",
     "partial",
+    "unverified",
     "completed",
     "failed",
     "cancelling",

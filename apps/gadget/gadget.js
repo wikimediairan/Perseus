@@ -97,7 +97,16 @@
     showActive: "Showing your active translation.",
     replace: "Starting a new translation will permanently replace the previous result for this article. Continue?",
     started: "Translation started. You can close the page without stopping it.",
-    finalizeConfirm: "Untranslated parts will stay in the source language. You cannot resume this job after receiving this draft. Continue?",
+    OUTPUT_STRUCTURE_LOSS: "Structure or citations could not be verified. Compare the draft with the source.",
+    OUTPUT_CONTENT_LOSS: "Some article text was missing from the generated output. Retry generation or request a draft.",
+    GENERATION_FAILED: "Wikitext generation failed. Saved translations can be reused.",
+    retryGeneration: "Retry generation",
+    generationHint: "All translations are saved. Rebuilding the article uses no model tokens.",
+    requestDraft: "Get best available draft",
+    unverified: "Unverified draft",
+    draftReview: "Unverified draft. Check references, links, templates and section order against the original. Source segments retained: {0}.",
+    textOnlyReview: "Text only. Article structure and citations could not be recovered. Retry generation before using this draft. Source segments retained: {0}.",
+    finalizeConfirm: "Prepare a draft without model charges? Missing translations will use source text. The result may contain structural errors or only saved text. You can retry until expiry.",
     cancelRequested: "Cancellation requested.",
     assembling: "Assembling the draft without further model requests.",
     retrying: "Retry started.",
@@ -264,7 +273,16 @@
     showActive: "ترجمهٔ فعال حساب شما نمایش داده شد.",
     replace: "نتیجه یا ترجمهٔ قبلی این مقاله پس از شروع ترجمهٔ تازه دیگر قابل بازیابی نیست. ادامه می‌دهید؟",
     started: "ترجمه آغاز شد. بستن صفحه، کار سرور را متوقف نمی‌کند.",
-    finalizeConfirm: "قسمت‌های ترجمه‌نشده به زبان مبدأ باقی می‌مانند. با دریافت این خروجی، ترجمه پایان می‌یابد و دیگر نمی‌توانید همان عملیات را ادامه دهید. ادامه می‌دهید؟",
+    OUTPUT_STRUCTURE_LOSS: "ساختار یا ارجاع‌ها تأیید نشدند. پیش‌نویس را با متن اصلی مقایسه کنید.",
+    OUTPUT_CONTENT_LOSS: "بخشی از متن در خروجی نیست. ساخت ویکی‌متن را تکرار کنید یا پیش‌نویس بگیرید.",
+    GENERATION_FAILED: "ساخت ویکی‌متن ناموفق بود. ترجمه‌های ذخیره‌شده قابل استفاده‌اند.",
+    retryGeneration: "ساخت دوبارهٔ ویکی‌متن",
+    generationHint: "همهٔ ترجمه‌ها ذخیره شده‌اند. بازسازی مقاله توکن مصرف نمی‌کند.",
+    requestDraft: "دریافت بهترین پیش‌نویس موجود",
+    unverified: "پیش‌نویس تأییدنشده",
+    draftReview: "پیش‌نویس تأییدنشده است. ارجاع‌ها، پیوندها، الگوها و ترتیب بخش‌ها را با اصل مقاله بسنجید. تعداد قطعه‌ها به زبان مبدأ: {0}.",
+    textOnlyReview: "فقط متن بازیابی شد. ساختار و ارجاع‌ها در دسترس نیستند. پیش از استفاده دوباره ویکی‌متن بسازید. تعداد قطعه‌ها به زبان مبدأ: {0}.",
+    finalizeConfirm: "پیش‌نویس بدون مصرف توکن ساخته شود؟ بخش‌های ترجمه‌نشده به زبان مبدأ می‌مانند. ممکن است ساختار ناقص باشد یا فقط متن بازیابی شود. تا پایان مهلت می‌توانید دوباره تلاش کنید.",
     cancelRequested: "درخواست لغو ثبت شد.",
     assembling: "بازسازی خروجی بدون درخواست جدید از مدل آغاز شد.",
     retrying: "تلاش دوباره آغاز شد.",
@@ -431,7 +449,16 @@
     showActive: "Тарҷумаи ҷории шумо намоиш дода мешавад.",
     replace: "Бо оғози тарҷумаи нав натиҷаи пешинаи ин мақола дигар барқарор намешавад. Идома медиҳед?",
     started: "Тарҷума оғоз шуд. Бастани саҳифа тарҷумаро қатъ намекунад.",
-    finalizeConfirm: "Қисмҳои тарҷуманашуда бо забони аслӣ мемонанд. Пас аз гирифтани пешнавис ин корро идома дода наметавонед. Идома медиҳед?",
+    OUTPUT_STRUCTURE_LOSS: "Сохтор ё истинодҳо тасдиқ нашуданд. Пешнависро бо асл муқоиса кунед.",
+    OUTPUT_CONTENT_LOSS: "Як қисми матн дар натиҷа нест. Викиматнро аз нав созед ё пешнавис гиред.",
+    GENERATION_FAILED: "Сохтани викиматн ноком шуд. Тарҷумаҳои захирашуда дастрасанд.",
+    retryGeneration: "Аз нав сохтани викиматн",
+    generationHint: "Ҳамаи тарҷумаҳо захира шудаанд. Бозсозии мақола токен сарф намекунад.",
+    requestDraft: "Гирифтани беҳтарин пешнависи дастрас",
+    unverified: "Пешнависи тасдиқнашуда",
+    draftReview: "Пешнавис тасдиқ нашуд. Истинодҳо, пайвандҳо, қолабҳо ва тартиби бахшҳоро бо асл санҷед. Шумораи порчаҳо ба забони аслӣ: {0}.",
+    textOnlyReview: "Танҳо матн дастрас аст. Сохтор ва истинодҳо барқарор нашуданд. Пеш аз истифода викиматнро аз нав созед. Шумораи порчаҳо ба забони аслӣ: {0}.",
+    finalizeConfirm: "Пешнавис бе сарфи токен омода шавад? Порчаҳои тарҷуманашуда ба забони аслӣ мемонанд. Сохтор шояд нопурра бошад ё танҳо матн дастрас шавад. То анҷоми муҳлат боз кӯшиш карда метавонед.",
     cancelRequested: "Дархости бекоркунӣ фиристода шуд.",
     assembling: "Пешнавис бе дархости нав ба модел омода мешавад.",
     retrying: "Кӯшиши такрорӣ оғоз шуд.",
@@ -710,6 +737,7 @@
       JOB_FAILED: "failed",
       GENERATING: "generating",
       JOB_RETRY_REQUESTED: "retrying",
+      DRAFT_READY: "unverified",
       PARTIAL_READY: "partial",
       PARTIAL_REQUESTED: "finalizing_partial",
       JOB_CANCEL_REQUESTED: "cancelRequested",
@@ -757,8 +785,15 @@
     return msg(lang, "failure");
   }
   function deliveryMessage(job, lang = "fa") {
+    if (job.outputQuality === "unverified") {
+      return msg(
+        lang,
+        job.textOnly ? "textOnlyReview" : "draftReview",
+        job.fallbackCount ?? 0
+      );
+    }
     if (job.outputQuality === "partial") {
-      const remaining = job.counts.totalUnits - job.counts.translatedUnits;
+      const remaining = job.fallbackCount ?? job.counts.totalUnits - job.counts.translatedUnits;
       return msg(lang, "partialReview", remaining);
     }
     return msg(lang, "review");
@@ -771,6 +806,7 @@
       "generating",
       "finalizing_partial",
       "partial",
+      "unverified",
       "completed",
       "failed",
       "cancelling",
@@ -812,6 +848,7 @@
   async function prepareOutput(app) {
     if (!app.currentJob || app.outputText !== null || app.outputLoading) return;
     const id = app.currentJob.id;
+    const completedAt = app.currentJob.completedAt;
     app.outputLoading = true;
     app.render();
     try {
@@ -820,7 +857,7 @@
         { file: true }
       );
       const wikitext = await blob.text();
-      if (app.currentJob && app.currentJob.id === id && wikitext.trim()) {
+      if (app.currentJob && app.currentJob.id === id && app.currentJob.completedAt === completedAt && app.currentJob.outputAvailable && wikitext.trim()) {
         app.outputBlob = blob;
         app.outputText = wikitext;
       }
@@ -867,7 +904,7 @@
       const url = URL.createObjectURL(app.outputBlob);
       const link = make("a");
       link.href = url;
-      link.download = "article.wiki";
+      link.download = app.currentJob.outputQuality === "unverified" ? "unverified.wiki" : app.currentJob.outputQuality === "partial" ? "partial.wiki" : "article.wiki";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -928,12 +965,12 @@
       app.activeJob = ACTIVE.has(app.currentJob.status) ? app.currentJob : null;
       app.events.push(...results[1].events || []);
       app.eventsAfter = results[1].nextAfter || app.eventsAfter;
-      if (app.currentJob.status !== "completed" || !app.currentJob.outputAvailable) {
+      if (!app.currentJob.outputAvailable) {
         app.outputText = null;
         app.outputBlob = null;
       }
       app.render();
-      if (app.currentJob.status === "completed" && app.currentJob.outputAvailable) {
+      if (app.currentJob.outputAvailable) {
         await prepareOutput(app);
       }
     } catch (error) {
@@ -997,6 +1034,8 @@ ${app.text("riskConfirm")}`
         `/v1/jobs/${encodeURIComponent(app.currentJob.id)}/${action}`,
         { method: "POST" }
       );
+      app.outputBlob = null;
+      app.outputText = null;
       app.currentJob = result.job;
       if (ACTIVE.has(result.job.status)) app.activeJob = result.job;
       app.notice = action === "cancel" ? "cancelRequested" : action === "finalize" ? "assembling" : "retrying";
@@ -1280,10 +1319,10 @@ ${app.text("riskConfirm")}`
           app.busy || job.status === "cancelling"
         )
       );
-    } else if (job.status === "failed") {
-      appendRecovery(app, box, actions, job);
-    } else if (job.status === "completed" && job.outputAvailable) {
-      appendOutput(app, box, actions, job);
+    } else if (job.status === "failed" || job.status === "completed") {
+      if (job.outputAvailable) appendOutput(app, box, actions, job);
+      if (job.status === "failed" || job.canRetry)
+        appendRecovery(app, box, actions, job);
     } else if (job.status === "expired") {
       box.append(make("p", "perseus-note", app.text("expired")));
     }
@@ -1360,10 +1399,11 @@ ${app.text("riskConfirm")}`
     });
   }
   function appendRecovery(app, box, actions, job) {
+    const generationOnly = job.counts.totalUnits > 0 && job.counts.translatedUnits === job.counts.totalUnits;
     if (job.canRetry !== false)
       actions.append(
         button(
-          job.canFinalizePartial ? app.text("retryRemaining") : app.text("retry"),
+          generationOnly ? app.text("retryGeneration") : job.counts.translatedUnits ? app.text("retryRemaining") : app.text("retry"),
           () => void jobAction(app, "retry"),
           "perseus-primary",
           "retry",
@@ -1371,10 +1411,16 @@ ${app.text("riskConfirm")}`
         )
       );
     if (job.canFinalizePartial) {
-      box.append(make("p", "perseus-note", app.text("retryHint")));
+      box.append(
+        make(
+          "p",
+          "perseus-note",
+          app.text(generationOnly ? "generationHint" : "retryHint")
+        )
+      );
       actions.append(
         button(
-          app.text("finish"),
+          app.text("requestDraft"),
           () => void jobAction(app, "finalize"),
           "perseus-button",
           "finalize",
@@ -1387,7 +1433,7 @@ ${app.text("riskConfirm")}`
     box.append(
       make(
         "p",
-        job.outputQuality === "partial" ? "perseus-note" : "perseus-success",
+        job.outputQuality === "complete" ? "perseus-success" : "perseus-note",
         deliveryMessage(job, app.lang)
       )
     );

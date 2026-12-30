@@ -20,6 +20,7 @@ import type { AppConfig } from "../config.js";
 import type { Store } from "../db/store.js";
 import type {
   JobRecord,
+  OutputView,
   SectionSelection,
   SourceInspection,
   TargetWikiCode,
@@ -28,6 +29,7 @@ import type {
 import {
   flattenSections,
   normalizeSelection,
+  outputQuality,
   toJobView,
 } from "../jobs/view.js";
 import { estimateTranslation } from "../perseus/estimate.js";
@@ -723,26 +725,30 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
   app.get("/v1/jobs/:id/output/article.wiki", async (c) => {
     const job = await getOwnedJob(store, c);
     const output = requireOutput(job);
-    c.header("Content-Disposition", 'attachment; filename="article.wiki"');
+    c.header(
+      "Content-Disposition",
+      `attachment; filename="${output.filename}"`,
+    );
+    c.header("X-Perseus-Output-Quality", output.outputQuality);
     c.header("Content-Type", "text/plain; charset=utf-8");
     return c.text(output.wikitext);
   });
 
   const requeue = async (c: Context<AppEnv>, keepSource: boolean) => {
     const job = await getOwnedJob(store, c);
-    if (job.status !== "failed" || (!keepSource && !toJobView(job).canRetry)) {
-      throw new ApiError(
-        409,
-        "JOB_NOT_RETRYABLE",
-        "This job cannot be retried. Check the failure details.",
-      );
-    }
-
     if (job.expiresAt && new Date(job.expiresAt).getTime() <= Date.now()) {
       throw new ApiError(
         410,
         "JOB_EXPIRED",
         "This failed job has expired and can no longer be retried.",
+      );
+    }
+
+    if (keepSource ? job.status !== "failed" : !toJobView(job).canRetry) {
+      throw new ApiError(
+        409,
+        "JOB_NOT_RETRYABLE",
+        "This job cannot be retried. Check the failure details.",
       );
     }
 
@@ -875,16 +881,14 @@ async function getOwnedJob(
   return job;
 }
 
-function requireOutput(job: JobRecord): {
-  outputQuality: "partial" | "complete";
-  jobId: string;
-  wikitext: string;
-  filename: "article.wiki";
-  completedAt: string;
-  expiresAt: string;
-  warnings: string[];
-} {
-  if (job.status !== "completed" || !job.resultWikitext) {
+function requireOutput(job: JobRecord): OutputView {
+  const quality = outputQuality(job);
+  const view = toJobView(job);
+  if (
+    (job.status !== "completed" &&
+      !(job.status === "failed" && quality !== "complete")) ||
+    !job.resultWikitext
+  ) {
     throw new ApiError(
       409,
       "OUTPUT_NOT_READY",
@@ -908,10 +912,17 @@ function requireOutput(job: JobRecord): {
 
   return {
     jobId: job.id,
-    outputQuality:
-      job.resultMeta?.quality === "partial" ? "partial" : "complete",
+    outputQuality: quality,
+    textOnly: view.textOnly,
+    fallbackCount: view.fallbackCount,
+    validationIssue: view.validationIssue,
     wikitext: job.resultWikitext,
-    filename: "article.wiki",
+    filename:
+      quality === "complete"
+        ? "article.wiki"
+        : quality === "partial"
+          ? "partial.wiki"
+          : "unverified.wiki",
     completedAt: job.completedAt,
     expiresAt: job.expiresAt,
     warnings: job.warnings,

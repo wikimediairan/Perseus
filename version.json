@@ -6,7 +6,7 @@
     "perseus-cli": "0.7.0",
     "perseus-desktop": "0.9.0",
     "perseus-backend": "0.7.0",
-    "perseus-gadget": "0.2.0",
-    "perseus-toolforge-backend": "0.3.0"
+    "perseus-gadget": "0.2.1",
+    "perseus-toolforge-backend": "0.3.1"
   }
 }

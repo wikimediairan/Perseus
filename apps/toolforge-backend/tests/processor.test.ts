@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { AppConfig } from "../src/config.js";
 import { MemoryStore } from "../src/db/memoryStore.js";
 import type { SourcePage } from "../src/domain/types.js";
+import { createApp } from "../src/http/app.js";
 import { processJob } from "../src/jobs/processor.js";
+import { sha256 } from "../src/util/ids.js";
 
 const config: AppConfig = {
   publicBaseUrl: "https://perseus.test",
@@ -618,11 +620,12 @@ describe("durable segment recovery", () => {
           throw new Error("unexpected request");
         const html = JSON.parse(String(init.body)).html;
         expect(html).toContain("اولی");
-        expect(html).toContain(mode === "retry" ? "دومی" : "Second sentence.");
+        const completed = calls.length === 3;
+        expect(html).toContain(completed ? "دومی" : "Second sentence.");
         return new Response(
           mode === "broken-output"
             ? "اولی"
-            : mode === "retry"
+            : completed
               ? "اولی دومی"
               : "اولی Second sentence.",
         );
@@ -688,9 +691,9 @@ describe("durable segment recovery", () => {
           expect(calls).toHaveLength(blocked ? 1 : 2);
           if (mode === "broken-output") {
             expect(result).toMatchObject({
-              status: "failed",
-              resultWikitext: null,
-              errorCode: "PARTIAL_GENERATION_FAILED",
+              status: "completed",
+              resultMeta: { quality: "unverified", textOnly: true },
+              resultWikitext: expect.stringContaining("Second sentence."),
             });
           } else {
             expect(result).toMatchObject({
@@ -698,6 +701,43 @@ describe("durable segment recovery", () => {
               resultMeta: { quality: "partial", fallbackIds: ["text-2"] },
             });
             expect(result?.resultWikitext).toContain("Second sentence.");
+            if (mode === "finalize") {
+              const app = createApp({ store, config });
+              await store.createSession(
+                user.id,
+                sha256("test-session"),
+                new Date(Date.now() + 60000),
+              );
+              const headers = {
+                Authorization: "Bearer test-session",
+                Origin: "https://en.wikipedia.org",
+              };
+              const path = `/v1/jobs/${job.id}`;
+              const file = await app.request(`${path}/output/article.wiki`, {
+                headers,
+              });
+              expect(file.headers.get("X-Perseus-Output-Quality")).toBe(
+                "partial",
+              );
+              expect(await file.text()).toContain("اولی Second sentence.");
+              const retry = await app.request(`${path}/retry`, {
+                method: "POST",
+                headers,
+              });
+              expect(retry.status).toBe(202);
+              const resumed = await store.claimNextJob("resume", 60);
+              if (!resumed) throw new Error("Missing retry claim");
+              await processJob(store, config, resumed);
+              expect(calls.slice(2)).toEqual(["Second sentence."]);
+              expect(await store.getJob(job.id)).toMatchObject({
+                status: "completed",
+                resultMeta: { quality: "complete" },
+                resultWikitext: expect.stringContaining("اولی دومی"),
+              });
+              expect(
+                await store.ledger.balance(user.id, defaults),
+              ).toMatchObject({ spent: 3, reserved: 0 });
+            }
           }
         }
       } finally {
@@ -705,4 +745,47 @@ describe("durable segment recovery", () => {
       }
     },
   );
+});
+
+it("rebuilds list-backed definitions from the pinned source before accepting a complete result", async () => {
+  const store = new MemoryStore();
+  const user = await store.upsertUser("123", "Reference test");
+  const sourceHtml = `<p>Hello world.<sup typeof="mw:Extension/ref" data-mw='{"name":"ref","attrs":{"name":"x"},"body":{"id":"body-x"}}'></sup></p><div typeof="mw:Extension/references"><span id="body-x" class="mw-reference-text">Original book</span></div>`;
+  const job = await store.createJob({
+    userId: user.id,
+    source,
+    targetWiki: "fa",
+    selection: { lead: true, sections: {} },
+    sections: [],
+    sourceHtml,
+    replaceExisting: false,
+  });
+  const provider = mockFetch("");
+  let transforms = 0;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (!url.includes("transform/html/to/wikitext")) return provider(url, init);
+    transforms++;
+    const html = JSON.parse(String(init.body)).html;
+    const restored =
+      html.includes("Original book") && !html.includes("id&quot;:&quot;body-x");
+    return new Response(
+      "Hello world." +
+        (restored ? "<ref name=x>Original book</ref>" : "<ref name=x/>") +
+        "\n<references />",
+    );
+  });
+  try {
+    const claimed = await store.claimNextJob("worker", 60);
+    if (!claimed) throw new Error("Missing claim");
+    await processJob(store, config, claimed);
+    expect(await store.getJob(job.id)).toMatchObject({
+      status: "completed",
+      resultMeta: { quality: "complete" },
+      resultWikitext: expect.stringContaining("Original book"),
+    });
+    expect(transforms).toBe(2);
+    expect(provider).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

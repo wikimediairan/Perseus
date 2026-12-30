@@ -231,7 +231,8 @@ function generatedReferenceInventory(wikitext: string): ReferenceInventory {
   let end = 0;
   for (const match of wikitext.matchAll(openingTag)) {
     const fullTag = match[0];
-    const attributes = match[1] ?? "";
+    // The slash belongs to the tag, even for an unquoted name or group.
+    const attributes = (match[1] ?? "").replace(/\/\s*$/, "");
     const name = wikitextAttribute(attributes, "name");
     const group = wikitextAttribute(attributes, "group");
     const isUsage = /\/\s*>$/.test(fullTag);
@@ -269,6 +270,39 @@ function generatedReferenceInventory(wikitext: string): ReferenceInventory {
   const closingTags = (wikitext.match(/<\/ref\s*>/gi) ?? []).length;
   inventory.malformed ||= closingTags !== inventory.definitions;
   return inventory;
+}
+
+// Parsoid may serialize a body.id as a reuse when the list is outside
+// the selection. Only restore bodies that were present in the saved DOM.
+export function inlineSourceReferences(root: Element, source: Element): void {
+  const bodies = new Map<string, string>();
+  for (const ref of source.querySelectorAll(REF_SELECTOR)) {
+    const data = readCitation(ref);
+    if (!data?.body) continue;
+    const html =
+      data.body.html ??
+      (data.body.id &&
+        source.ownerDocument.getElementById(data.body.id)?.innerHTML);
+    if (html?.trim() && data.body.id) bodies.set(data.body.id, html);
+  }
+  for (const ref of root.querySelectorAll(REF_SELECTOR)) {
+    const data = readCitation(ref);
+    if (!data?.body?.id) continue;
+    const html = bodies.get(data.body.id);
+    if (!html) continue;
+    data.body = { html };
+    ref.setAttribute("data-mw", JSON.stringify(data));
+  }
+}
+
+function readCitation(
+  ref: Element,
+): { body?: { id?: string; html?: string } } | null {
+  try {
+    return JSON.parse(ref.getAttribute("data-mw") ?? "null");
+  } catch {
+    return null;
+  }
 }
 
 function assertReferencesPreserved(

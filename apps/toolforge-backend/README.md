@@ -171,11 +171,16 @@ after expiry.
    recorded usage. The separate per-call ledger governs credit.
 6. When `canFinalizePartial` is true the owner can either retry or explicitly
    request `POST /v1/jobs/:id/finalize`. Finalization calls no language model.
-   It fills missing units from the pinned source and applies the same output
-   checks as a full translation. On failure it exposes no output.
-7. A completed job exposes `outputQuality` as `complete` or `partial`. Partial
-   output is terminal. Retry before finalizing if further translation is needed.
-   The same copy/download routes serve both qualities.
+   It fills missing or unsafe units from the pinned source. A generation-only
+   retry reuses every accepted unit and requires no model credit.
+7. Check `outputQuality` before using output. Both `complete` and `partial` pass
+   structural and coverage checks. Partial output includes `fallbackCount` source
+   units. Only explicit finalization can return `unverified` with a
+   `validationIssue` and an embedded warning. If serialization loses prose or
+   fails entirely, `textOnly` identifies ordered text in nowiki blocks without
+   article markup. Retry from a retained draft until expiry. A failed retry
+   leaves the previous draft available. No usable output means `outputAvailable`
+   is false. Download responses include `X-Perseus-Output-Quality`.
 8. Cancel is cooperative: a queued job is cancelled immediately; a running job
    is marked `cancelling` and the worker stops before the next chunk. An AI
    request already in flight may still complete and incur cost.

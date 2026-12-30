@@ -12,7 +12,7 @@ import type {
   TranslatedChunkRecord,
   UserRecord,
 } from "../domain/types.js";
-import { partialErrors } from "../quota.js";
+
 import { ApiError } from "../util/errors.js";
 import { newId } from "../util/ids.js";
 import { MemoryLedger } from "./quota.js";
@@ -595,13 +595,15 @@ export class MemoryStore implements Store {
   async resetFailedChunks(jobId: string, keepSource = false): Promise<number> {
     const current = this.jobs.get(jobId);
     if (
-      current?.status !== "failed" ||
+      !current ||
+      (current.status !== "failed" &&
+        (keepSource ||
+          current.status !== "completed" ||
+          current.resultMeta?.recoverable !== true)) ||
+      !current.sourceHtml ||
       !current.expiresAt ||
       Date.parse(current.expiresAt) <= Date.now() ||
-      (keepSource &&
-        (!partialErrors.includes(current.errorCode ?? "") ||
-          current.translatedUnits <= 0 ||
-          current.translatedUnits >= current.totalUnits))
+      (keepSource && current.translatedUnits <= 0)
     ) {
       throw new ApiError(
         409,

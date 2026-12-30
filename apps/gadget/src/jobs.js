@@ -51,18 +51,12 @@ export async function refreshJob(app) {
     app.activeJob = ACTIVE.has(app.currentJob.status) ? app.currentJob : null;
     app.events.push(...(results[1].events || []));
     app.eventsAfter = results[1].nextAfter || app.eventsAfter;
-    if (
-      app.currentJob.status !== "completed" ||
-      !app.currentJob.outputAvailable
-    ) {
+    if (!app.currentJob.outputAvailable) {
       app.outputText = null;
       app.outputBlob = null;
     }
     app.render();
-    if (
-      app.currentJob.status === "completed" &&
-      app.currentJob.outputAvailable
-    ) {
+    if (app.currentJob.outputAvailable) {
       await prepareOutput(app);
     }
   } catch (error) {
@@ -134,6 +128,8 @@ export async function jobAction(app, action) {
       `/v1/jobs/${encodeURIComponent(app.currentJob.id)}/${action}`,
       { method: "POST" },
     );
+    app.outputBlob = null;
+    app.outputText = null;
     app.currentJob = result.job;
     if (ACTIVE.has(result.job.status)) app.activeJob = result.job;
     app.notice =

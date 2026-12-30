@@ -314,6 +314,31 @@ describe.skipIf(!enabled)(
           status: "failed",
           translated: partial.units,
         });
+        expect(
+          await secondStore.updateJob(
+            job.id,
+            {
+              status: "completed",
+              stage: "partial",
+              resultWikitext: "Saved draft",
+              resultMeta: { quality: "partial", recoverable: true },
+              expiresAt: new Date(Date.now() + 3600000).toISOString(),
+              leaseOwner: null,
+              leaseExpiresAt: null,
+            },
+            finalizer.leaseOwner,
+          ),
+        ).toBe(true);
+        await expect(
+          firstStore.resetFailedChunks(job.id, true),
+        ).rejects.toMatchObject({ code: "JOB_NOT_RETRYABLE" });
+        expect(await firstStore.resetFailedChunks(job.id)).toBe(1);
+        const resumed = await firstStore.claimNextJob("worker-d", 60);
+        if (!resumed?.leaseOwner) throw new Error("Missing retry claim");
+        expect(resumed.resultWikitext).toBe("Saved draft");
+        expect((await firstStore.getChunks(job.id))[0]?.translated).toEqual(
+          partial.units,
+        );
         expect((await firstStore.requestCancel(job.id, user.id))?.status).toBe(
           "cancelling",
         );
@@ -325,7 +350,7 @@ describe.skipIf(!enabled)(
           ),
         ).toBe(false);
         expect(
-          await secondStore.finishCancelledJob(job.id, finalizer.leaseOwner),
+          await secondStore.finishCancelledJob(job.id, resumed.leaseOwner),
         ).toBe(true);
         expect((await firstStore.getJob(job.id))?.status).toBe("cancelled");
       } finally {

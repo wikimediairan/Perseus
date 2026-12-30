@@ -50,3 +50,18 @@ test("every message has the same placeholders in all three languages", () => {
     /recovered/,
   );
 });
+
+test("unverified and text-only drafts never use the success message", () => {
+  for (const lang of ["en", "fa", "tg"]) {
+    const job = { outputQuality: "unverified", fallbackCount: 3 };
+    assert.equal(
+      deliveryMessage(job, lang),
+      catalogs[lang].draftReview.replace("{0}", "3"),
+    );
+    assert.equal(
+      deliveryMessage({ ...job, textOnly: true }, lang),
+      catalogs[lang].textOnlyReview.replace("{0}", "3"),
+    );
+    assert.equal(stageText("unverified", lang), catalogs[lang].unverified);
+  }
+});

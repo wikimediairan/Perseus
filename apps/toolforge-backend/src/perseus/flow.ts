@@ -27,6 +27,7 @@ import { ApiError } from "../util/errors.js";
 import { selectSections } from "./sections.js";
 import {
   hasGeneratedReferenceList,
+  inlineSourceReferences,
   validateGeneratedStructure,
 } from "./validate.js";
 
@@ -164,6 +165,7 @@ export async function assemble(
   targetWiki: TargetWikiCode,
   logger: Logger,
   needsReferencesList: boolean,
+  recovery?: { source?: Element; onCandidate?: (text: string) => void },
 ): Promise<string> {
   const byId = new Map(translations.map((item) => [item.id, item]));
   const ordered: TranslatedChunk[] = [];
@@ -191,7 +193,7 @@ export async function assemble(
   }
 
   const generator = new WikipediaWikitextGenerator();
-  let wikitext = await generator.generate(current, getTargetWiki(targetWiki));
+
   const generatedRoot =
     current.structure.document.getElementById("perseus-root");
   if (!generatedRoot) {
@@ -201,6 +203,8 @@ export async function assemble(
       "The generated article lost its document root.",
     );
   }
+  if (recovery?.source) inlineSourceReferences(generatedRoot, recovery.source);
+  let wikitext = await generator.generate(current, getTargetWiki(targetWiki));
   if (needsReferencesList && !hasGeneratedReferenceList(wikitext, targetWiki)) {
     const list = targetWiki === "fa" ? "{{پانویس}}" : "<references />";
     wikitext += hasReferencesSection(wikitext)
@@ -210,6 +214,7 @@ export async function assemble(
         : `\n\n== Сарчашмаҳо ==\n${list}`;
   }
 
+  recovery?.onCandidate?.(wikitext);
   validateGeneratedStructure(
     generatedRoot,
     wikitext,

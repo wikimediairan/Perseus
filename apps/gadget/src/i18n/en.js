@@ -110,8 +110,23 @@ export default {
   replace:
     "Starting a new translation will permanently replace the previous result for this article. Continue?",
   started: "Translation started. You can close the page without stopping it.",
+  OUTPUT_STRUCTURE_LOSS:
+    "Structure or citations could not be verified. Compare the draft with the source.",
+  OUTPUT_CONTENT_LOSS:
+    "Some article text was missing from the generated output. Retry generation or request a draft.",
+  GENERATION_FAILED:
+    "Wikitext generation failed. Saved translations can be reused.",
+  retryGeneration: "Retry generation",
+  generationHint:
+    "All translations are saved. Rebuilding the article uses no model tokens.",
+  requestDraft: "Get best available draft",
+  unverified: "Unverified draft",
+  draftReview:
+    "Unverified draft. Check references, links, templates and section order against the original. Source segments retained: {0}.",
+  textOnlyReview:
+    "Text only. Article structure and citations could not be recovered. Retry generation before using this draft. Source segments retained: {0}.",
   finalizeConfirm:
-    "Untranslated parts will stay in the source language. You cannot resume this job after receiving this draft. Continue?",
+    "Prepare a draft without model charges? Missing translations will use source text. The result may contain structural errors or only saved text. You can retry until expiry.",
   cancelRequested: "Cancellation requested.",
   assembling: "Assembling the draft without further model requests.",
   retrying: "Retry started.",

@@ -18,7 +18,7 @@ import type {
   TranslatedChunkRecord,
   UserRecord,
 } from "../domain/types.js";
-import { partialErrors } from "../quota.js";
+
 import { ApiError } from "../util/errors.js";
 import { newId } from "../util/ids.js";
 import { MariaLedger } from "./quota.js";
@@ -1008,14 +1008,14 @@ export class MariaStore implements Store {
       const [queued] = await connection.execute<ResultSetHeader>(
         `UPDATE jobs SET status = 'queued', stage = ?, error_code = NULL, error_message = NULL,
           completed_at = NULL, expires_at = NULL, lease_owner = NULL, lease_expires_at = NULL
-         WHERE id = ? AND status = 'failed' AND expires_at > NOW(3)
-          AND (? = 0 OR (error_code IN (${partialErrors.map(() => "?").join(",")})
-            AND translated_units > 0 AND translated_units < total_units))`,
+         WHERE id = ? AND expires_at > NOW(3) AND source_html IS NOT NULL
+           AND ((status = 'failed' AND (? = 0 OR translated_units > 0))
+             OR (? = 0 AND status = 'completed' AND JSON_VALUE(result_meta_json, '$.recoverable') = 1))`,
         [
           keepSource ? "finalizing_partial" : "retrying",
           jobId,
           Number(keepSource),
-          ...partialErrors,
+          Number(keepSource),
         ],
       );
       if (!queued.affectedRows)

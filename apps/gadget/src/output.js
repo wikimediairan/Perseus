@@ -3,6 +3,7 @@ import { make } from "./ui/dom.js";
 export async function prepareOutput(app) {
   if (!app.currentJob || app.outputText !== null || app.outputLoading) return;
   const id = app.currentJob.id;
+  const completedAt = app.currentJob.completedAt;
   app.outputLoading = true;
   app.render();
   try {
@@ -11,7 +12,13 @@ export async function prepareOutput(app) {
       { file: true },
     );
     const wikitext = await blob.text();
-    if (app.currentJob && app.currentJob.id === id && wikitext.trim()) {
+    if (
+      app.currentJob &&
+      app.currentJob.id === id &&
+      app.currentJob.completedAt === completedAt &&
+      app.currentJob.outputAvailable &&
+      wikitext.trim()
+    ) {
       app.outputBlob = blob;
       app.outputText = wikitext;
     }
@@ -60,7 +67,12 @@ export function downloadOutput(app) {
     const url = URL.createObjectURL(app.outputBlob);
     const link = make("a");
     link.href = url;
-    link.download = "article.wiki";
+    link.download =
+      app.currentJob.outputQuality === "unverified"
+        ? "unverified.wiki"
+        : app.currentJob.outputQuality === "partial"
+          ? "partial.wiki"
+          : "article.wiki";
     document.body.appendChild(link);
     link.click();
     link.remove();

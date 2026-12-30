@@ -30,12 +30,6 @@ export const budgetStops = [
   "QUOTA_UNAVAILABLE",
   "PROVIDER_UNCERTAIN",
 ];
-export const partialErrors = [
-  "CHUNKS_FAILED",
-  "PARTIAL_GENERATION_FAILED",
-  ...budgetStops,
-];
-
 export const defaults = {
   dailyTokens: 100_000,
   dailyProviderTokens: 150_000,

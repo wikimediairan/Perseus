@@ -5,6 +5,7 @@ import type { AppConfig } from "../src/config.js";
 import { MemoryStore } from "../src/db/memoryStore.js";
 import type { SourcePage } from "../src/domain/types.js";
 import { createApp } from "../src/http/app.js";
+import { processJob } from "../src/jobs/processor.js";
 import { defaults } from "../src/quota.js";
 import { sha256 } from "../src/util/ids.js";
 
@@ -510,3 +511,111 @@ it.each(["en", "fa", "tg"])(
     );
   },
 );
+
+it("recovers 18 saved chunks through owner routes without paying again", async () => {
+  const { app, store, user, token } = await fixture();
+  const paragraphs = Array.from({ length: 18 }, (_, i) =>
+    `Apple ${i} `.repeat(260).trim(),
+  );
+  const job = await store.createJob({
+    userId: user.id,
+    source,
+    targetWiki: "fa",
+    selection: { lead: true, sections: {} },
+    sections: [],
+    sourceHtml: paragraphs.map((text) => `<p>${text}</p>`).join(""),
+    replaceExisting: false,
+  });
+  const path = `/v1/jobs/${job.id}`;
+  const get = (suffix = "") =>
+    app.request(path + suffix, { headers: bearer(token) });
+  const post = (suffix: string) =>
+    app.request(path + suffix, { method: "POST", headers: bearer(token) });
+  const run = async () => {
+    const claimed = await store.claimNextJob("worker", 60);
+    if (!claimed) throw new Error("Missing job");
+    await processJob(store, config, claimed);
+    return (await (await get()).json()).job;
+  };
+  let mode = "undefined";
+  let calls = 0;
+  vi.stubGlobal("fetch", async (input: string, init: RequestInit) => {
+    if (input.includes("openrouter.ai")) {
+      calls++;
+      const content = JSON.parse(
+        String(init.body),
+      ).messages[1].content.replaceAll("Apple", "سیب");
+      return Response.json({
+        choices: [{ message: { content } }],
+        usage: {
+          prompt_tokens: 10,
+          completion_tokens: 10,
+          total_tokens: 20,
+          cost: 0.0001,
+        },
+      });
+    }
+    if (!input.includes("transform/html/to/wikitext"))
+      throw new Error("Unexpected request");
+    if (mode === "offline") return new Response("", { status: 503 });
+    return new Response(
+      paragraphs.join("\n").replaceAll("Apple", "سیب") +
+        (mode === "undefined" ? "<ref name=missing/>" : ""),
+    );
+  });
+  try {
+    expect(await run()).toMatchObject({
+      status: "failed",
+      error: { code: "OUTPUT_STRUCTURE_LOSS" },
+      counts: { completedChunks: 18 },
+      canFinalizePartial: true,
+    });
+    const chunks = await store.getChunks(job.id);
+    const balance = await store.ledger.balance(user.id, defaults);
+    expect(calls).toBe(18);
+    expect(balance.spent).toBe(360);
+    expect((await get("/output")).status).toBe(409);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect((await post("/retry")).status).toBe(202);
+      expect((await run()).status).toBe("failed");
+    }
+    expect((await post("/finalize")).status).toBe(202);
+    expect((await post("/finalize")).status).toBe(409);
+    expect(await run()).toMatchObject({
+      outputQuality: "unverified",
+      canRetry: true,
+      outputAvailable: true,
+    });
+    const draft = await (await get("/output")).json();
+    expect(draft).toMatchObject({
+      outputQuality: "unverified",
+      validationIssue: expect.stringMatching(/undefined named/),
+      fallbackCount: 0,
+    });
+    const file = await get("/output/article.wiki");
+    expect(file.headers.get("X-Perseus-Output-Quality")).toBe("unverified");
+    expect(await file.text()).toBe(draft.wikitext);
+    expect(draft.wikitext).toContain("UNVERIFIED DRAFT");
+    mode = "offline";
+    expect((await post("/retry")).status).toBe(202);
+    expect(await run()).toMatchObject({
+      status: "failed",
+      outputAvailable: true,
+      error: { code: "GENERATION_FAILED" },
+    });
+    expect((await (await get("/output")).json()).wikitext).toBe(draft.wikitext);
+    mode = "fixed";
+    expect((await post("/retry")).status).toBe(202);
+    expect(await run()).toMatchObject({
+      status: "completed",
+      outputQuality: "complete",
+      canRetry: false,
+    });
+    expect((await post("/retry")).status).toBe(409);
+    expect(await store.getChunks(job.id)).toEqual(chunks);
+    expect(calls).toBe(18);
+    expect(await store.ledger.balance(user.id, defaults)).toEqual(balance);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

@@ -421,3 +421,30 @@ it("rejects a heading converted to prose even when all translated words survive"
     validateGeneratedStructure(root, "== History ==\nText", "tg"),
   ).not.toThrow();
 });
+
+it("distinguishes a compact self-closing slash from the name or group", () => {
+  const root = new DOMParser()
+    .parseFromString('<div id="root"></div>', "text/html")
+    .getElementById("root");
+  if (!root) throw new Error("Missing root");
+  const definition = '<ref name="a" group="note">Book</ref>';
+  for (const use of ["<ref group=note name=a/>", "<ref name=a group=note/>"]) {
+    expect(() =>
+      validateGeneratedStructure(root, use + definition, "fa"),
+    ).not.toThrow();
+  }
+  expect(() =>
+    validateGeneratedStructure(
+      root,
+      `<ref name="a/" group=note/>${definition}`,
+      "fa",
+    ),
+  ).toThrow(/undefined named/);
+  expect(() =>
+    validateGeneratedStructure(
+      root,
+      `<ref name=a group=other/>${definition}`,
+      "fa",
+    ),
+  ).toThrow(/undefined named/);
+});
