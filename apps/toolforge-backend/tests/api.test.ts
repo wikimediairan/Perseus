@@ -428,12 +428,20 @@ it("only lets the owner explicitly finalize a recoverable partial job once", asy
   expect((await request()).status).toBe(409);
   await store.updateJob(job.id, {
     status: "failed",
-    errorCode: "CHUNKS_FAILED",
+    errorCode: "MODEL_UNAVAILABLE",
     totalUnits: 3,
     translatedUnits: 0,
     expiresAt: new Date(Date.now() + 60000).toISOString(),
   });
   expect((await request()).status).toBe(409);
+  expect(
+    (
+      await app.request(`/v1/jobs/${job.id}/retry`, {
+        method: "POST",
+        headers: bearer(token),
+      })
+    ).status,
+  ).toBe(409);
   await store.updateJob(job.id, {
     translatedUnits: 2,
     errorCode: "TOKEN_QUOTA_EXHAUSTED",

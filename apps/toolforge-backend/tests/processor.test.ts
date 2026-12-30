@@ -82,9 +82,19 @@ function mockFetch(wikitext: string) {
 }
 
 describe("job processor", () => {
-  it.each([401, 403, 404, 422])(
-    "stops a permanent provider error %i after one request",
-    async (status) => {
+  it.each([
+    [400, "PROVIDER_PARAMETERS"],
+    [401, "PROVIDER_AUTH"],
+    [402, "PROVIDER_CREDITS"],
+    [403, "PROVIDER_ACCESS"],
+    [404, "MODEL_UNAVAILABLE"],
+    [422, "PROVIDER_PARAMETERS"],
+    [429, "PROVIDER_RATE_LIMIT"],
+    [503, "PROVIDER_TEMPORARY"],
+    [200, "PROVIDER_MALFORMED"],
+  ] as const)(
+    "bounds attempts for provider status %i",
+    async (status, code) => {
       const store = new MemoryStore();
       const user = await store.upsertUser("42", "Tester");
       const job = await store.createJob({
@@ -98,17 +108,46 @@ describe("job processor", () => {
       });
       const claimed = await store.claimNextJob("worker-test", 60);
       if (!claimed) throw new Error("Missing claim");
-      const fetchMock = vi.fn(async () => new Response("{}", { status }));
+      const fetchMock = vi.fn(
+        async () =>
+          new Response(
+            status === 404
+              ? JSON.stringify({
+                  error: {
+                    code: 404,
+                    message:
+                      "google/gemini-2.5-flash is no longer available on OpenRouter: no provider serves this model anymore.",
+                  },
+                })
+              : "{}",
+            { status, headers: { "x-generation-id": "gen-trace" } },
+          ),
+      );
+      const diagnostic = vi
+        .spyOn(console, "error")
+        .mockImplementation(() => {});
       vi.stubGlobal("fetch", fetchMock);
       try {
         await processJob(store, config, claimed);
+        if (status === 404) {
+          const line = diagnostic.mock.calls[0]?.[0];
+          expect(JSON.parse(line)).toMatchObject({
+            httpStatus: 404,
+            providerCode: 404,
+            reason: "model_unavailable",
+            requestId: "gen-trace",
+            settlement: "rejected",
+          });
+          expect(line).not.toContain("no provider serves");
+        }
       } finally {
+        diagnostic.mockRestore();
         vi.unstubAllGlobals();
       }
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect((await store.getJob(job.id))?.errorCode).toBe(
-        status === 404 ? "MODEL_UNAVAILABLE" : "PROVIDER_REJECTED",
+      expect(fetchMock).toHaveBeenCalledTimes(
+        status === 429 || status === 503 ? 2 : 1,
       );
+      expect((await store.getJob(job.id))?.errorCode).toBe(code);
       expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
         spent: 0,
         reserved: 0,
@@ -348,7 +387,7 @@ describe("job processor", () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(await store.getJob(job.id)).toMatchObject({
         status: "failed",
-        errorCode: "PROVIDER_UNCERTAIN",
+        errorCode: "PROVIDER_NETWORK",
       });
       expect(await store.ledger.balance(user.id, defaults)).toMatchObject({
         spent: 0,

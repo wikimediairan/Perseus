@@ -14,6 +14,7 @@ import {
 } from "../quota.js";
 import { ApiError, isApiError } from "../util/errors.js";
 import { newId } from "../util/ids.js";
+import { log } from "../util/log.js";
 
 function unavailable() {
   return new ApiError(
@@ -90,6 +91,11 @@ export function meterChunk(
       const meta = provider?.context as
         | {
             status?: number;
+            httpStatus?: number;
+            providerCode?: number;
+            requestId?: string;
+            reason?: string;
+            transport?: string;
             finish?: string;
             usage?: TranslationUsage;
             generationId?: string;
@@ -101,41 +107,125 @@ export function meterChunk(
       outcome.generationId = meta?.generationId;
       if (meta?.usage || meta?.reportedCost !== undefined)
         outcome.status = "invalid";
-      if (meta?.status === 404) {
-        throw new ApiError(
-          503,
-          "MODEL_UNAVAILABLE",
-          "The configured model has no available provider route.",
-        );
-      }
-      if (meta?.status && [400, 401, 402, 403, 422].includes(meta.status)) {
-        throw new ApiError(
-          503,
-          "PROVIDER_REJECTED",
-          "The provider rejected the request. Check the model, credentials and billing.",
-        );
-      }
-      if (meta?.finish === "length") {
-        throw new ApiError(
-          502,
-          "OUTPUT_LIMIT",
-          "The provider exhausted the output budget without completing the translation.",
-        );
-      }
+      const status = meta?.status;
       if (
         outcome.status !== "invalid" &&
-        provider?.category !== "ConfigurationError" &&
-        meta?.status !== 429
-      ) {
+        !(status && status >= 400 && status < 500 && status !== 408) &&
+        provider?.category !== "ConfigurationError"
+      )
         outcome.status = "unknown";
-        throw new ApiError(
-          503,
-          "PROVIDER_UNCERTAIN",
-          "Provider usage could not be confirmed. Automatic retries stopped.",
-        );
-      }
-      throw error;
+      if (provider?.category !== "ProviderError") throw unavailable();
+      const failure = providerFailure(
+        status,
+        meta?.reason,
+        meta?.transport,
+        meta?.finish,
+      );
+      log("worker", "error", "provider_failure", {
+        jobId: scope.jobId,
+        chunkId: scope.chunkId,
+        callId: call.id,
+        model: config.model,
+        code: failure.code,
+        httpStatus: meta?.httpStatus,
+        providerCode: meta?.providerCode,
+        requestId: meta?.requestId,
+        reason: meta?.reason,
+        settlement: outcome.status,
+      });
+      throw failure;
     }
   };
   return { dispatch, finish };
+}
+
+function providerFailure(
+  status?: number,
+  reason?: string,
+  transport?: string,
+  finish?: string,
+) {
+  if (transport === "timeout")
+    return new ApiError(
+      504,
+      "PROVIDER_TIMEOUT",
+      "The provider response deadline expired. Usage is unconfirmed.",
+    );
+  if (transport)
+    return new ApiError(
+      503,
+      "PROVIDER_NETWORK",
+      "The provider connection failed. Usage is unconfirmed.",
+    );
+  if (finish === "length")
+    return new ApiError(
+      502,
+      "OUTPUT_LIMIT",
+      "The translation exceeded the model output budget. Select less text.",
+    );
+  if (finish === "content_filter")
+    return new ApiError(
+      422,
+      "PROVIDER_FILTERED",
+      "The provider blocked this content.",
+    );
+  if (status === 401)
+    return new ApiError(
+      503,
+      "PROVIDER_AUTH",
+      "Provider authentication failed. Contact the maintainer.",
+    );
+  if (status === 403)
+    return new ApiError(
+      503,
+      "PROVIDER_ACCESS",
+      "The provider denied access to this request.",
+    );
+  if (status === 402)
+    return new ApiError(
+      503,
+      "PROVIDER_CREDITS",
+      "Provider credits or spending limit exhausted. Contact the maintainer.",
+    );
+  if (status === 404 || reason === "model_unavailable")
+    return new ApiError(
+      503,
+      "MODEL_UNAVAILABLE",
+      "No available provider route for the configured model. Contact the maintainer.",
+    );
+  if (status === 400 || status === 422 || reason === "unsupported_parameter")
+    return new ApiError(
+      503,
+      "PROVIDER_PARAMETERS",
+      "The provider rejected the request parameters. Check model capabilities and token limits.",
+    );
+  if (status === 429)
+    return new ApiError(
+      429,
+      "PROVIDER_RATE_LIMIT",
+      "Provider rate limit reached. Try again later.",
+    );
+  if (status === 408 || status === 504)
+    return new ApiError(
+      504,
+      "PROVIDER_GATEWAY_TIMEOUT",
+      "The provider timed out. Try again later.",
+    );
+  if (status && [500, 502, 503].includes(status))
+    return new ApiError(
+      503,
+      "PROVIDER_TEMPORARY",
+      "Temporary provider failure. Try again later.",
+    );
+  if (status)
+    return new ApiError(
+      503,
+      "PROVIDER_REJECTED",
+      "The provider rejected this request. Contact the maintainer.",
+    );
+  return new ApiError(
+    502,
+    "PROVIDER_MALFORMED",
+    "The provider returned an empty, incomplete or malformed translation.",
+  );
 }

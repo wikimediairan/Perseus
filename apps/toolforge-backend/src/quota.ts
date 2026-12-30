@@ -6,10 +6,24 @@ import {
 } from "@perseus/core";
 import { ApiError } from "./util/errors.js";
 
-export const budgetStops = [
+export const permanentFailures = [
+  "PROVIDER_AUTH",
+  "PROVIDER_ACCESS",
+  "PROVIDER_CREDITS",
+  "PROVIDER_PARAMETERS",
+  "PROVIDER_FILTERED",
   "MODEL_UNAVAILABLE",
   "PROVIDER_REJECTED",
   "OUTPUT_LIMIT",
+];
+export const budgetStops = [
+  ...permanentFailures,
+  "PROVIDER_RATE_LIMIT",
+  "PROVIDER_TEMPORARY",
+  "PROVIDER_GATEWAY_TIMEOUT",
+  "PROVIDER_NETWORK",
+  "PROVIDER_TIMEOUT",
+  "PROVIDER_MALFORMED",
   "TOKEN_QUOTA_EXHAUSTED",
   "SERVICE_BUDGET_EXHAUSTED",
   "CALL_COST_LIMIT",

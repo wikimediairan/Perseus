@@ -209,6 +209,7 @@ export interface JobView {
   expiresAt: string | null;
   cancelRequested: boolean;
   outputAvailable: boolean;
+  canRetry: boolean;
   canFinalizePartial: boolean;
   outputQuality: "none" | "partial" | "complete";
 }

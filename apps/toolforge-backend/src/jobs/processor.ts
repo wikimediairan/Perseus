@@ -82,7 +82,7 @@ function errorMessage(error: unknown): string {
   if (isApiError(error)) return error.message;
   const category = (error as { category?: string } | null)?.category;
   if (category === "ProviderError")
-    return "The AI provider request failed or timed out.";
+    return "The provider could not complete the translation.";
   if (category === "GenerationError") return "Wikitext generation failed.";
   if (category === "TranslationError")
     return "The translation response could not be accepted.";
@@ -93,15 +93,11 @@ function errorMessage(error: unknown): string {
 
 function isRetryable(error: unknown): boolean {
   if (isApiError(error)) {
-    if (
-      error.code === "MODEL_NOT_ALLOWED" ||
-      error.code === "REQUEST_LIMIT" ||
-      error.code === "PROVIDER_CONFIGURATION_ERROR" ||
-      error.code === "JOB_STALE"
-    ) {
-      return false;
-    }
-    return true;
+    return [
+      "PROVIDER_RATE_LIMIT",
+      "PROVIDER_TEMPORARY",
+      "PROVIDER_GATEWAY_TIMEOUT",
+    ].includes(error.code);
   }
 
   const category = (error as { category?: string } | null)?.category;
@@ -471,7 +467,11 @@ export async function processJob(
             } catch (settlementError) {
               error = settlementError;
             }
-            if (isApiError(error) && budgetStops.includes(error.code))
+            if (
+              isApiError(error) &&
+              budgetStops.includes(error.code) &&
+              !isRetryable(error)
+            )
               stop = error;
             if (saved) break; // A logging failure must never resubmit a committed translation.
             if (error instanceof ClaimLost) throw error;
@@ -501,6 +501,8 @@ export async function processJob(
               continue;
             }
 
+            if (isApiError(error) && error.code.startsWith("PROVIDER_"))
+              stop = error;
             requireClaim(
               await store.markChunkFailed(
                 job.id,

@@ -33,7 +33,7 @@ interface ChatCompletionResponse {
     total_tokens?: number;
     cost?: number;
   };
-  error?: { message?: string };
+  error?: { code?: number; message?: string };
 }
 
 function validCost(cost: unknown): cost is number {
@@ -129,8 +129,10 @@ export async function chatCompletion(
       }),
       signal: controller.signal,
     });
-    body = ((await response.json().catch(() => ({}))) ??
-      {}) as ChatCompletionResponse;
+    body = ((await response.json().catch((error) => {
+      if (controller.signal.aborted) throw error;
+      return {};
+    })) ?? {}) as ChatCompletionResponse;
   } catch (error) {
     throw new PerseusError(
       "ProviderError",
@@ -140,6 +142,14 @@ export async function chatCompletion(
       {
         stage: "translation",
         cause: error,
+        context: {
+          transport: params.signal?.aborted
+            ? "cancelled"
+            : controller.signal.aborted
+              ? "timeout"
+              : "network",
+          retryable: false,
+        },
       },
     );
   } finally {
@@ -154,12 +164,44 @@ export async function chatCompletion(
       : undefined;
   // A bill can be present even when the response lacks trustworthy token counts.
   const reportedCost = body.usage?.cost;
+  const requestId =
+    response.headers?.get("x-request-id") ??
+    response.headers?.get("x-generation-id") ??
+    response.headers?.get("cf-ray");
+  const providerCode = Number.isInteger(body.error?.code)
+    ? body.error?.code
+    : undefined;
+  const message =
+    typeof body.error?.message === "string" ? body.error.message : "";
+  const reason =
+    /no provider serves this model|no longer available|not a valid model/i.test(
+      message,
+    )
+      ? "model_unavailable"
+      : /unsupported parameter|does not support|unsupported.*reasoning/i.test(
+            message,
+          )
+        ? "unsupported_parameter"
+        : undefined;
   const meta = {
+    httpStatus: response.status,
+    providerCode,
+    reason,
+    requestId:
+      requestId && /^[a-zA-Z0-9._-]{1,128}$/.test(requestId)
+        ? requestId
+        : undefined,
     ...(!usage && validCost(reportedCost) && { reportedCost }),
     ...(usage && { usage }),
     ...(generationId && { generationId }),
   };
-  if (!response.ok) {
+  if (
+    !response.ok ||
+    (body.error && providerCode && providerCode >= 400 && providerCode <= 599)
+  ) {
+    const status = response.ok
+      ? (providerCode ?? response.status)
+      : response.status;
     throw new PerseusError(
       "ProviderError",
       `${params.providerLabel} request failed (HTTP ${response.status}).`,
@@ -167,11 +209,8 @@ export async function chatCompletion(
         stage: "translation",
         context: {
           ...meta,
-          status: response.status,
-          retryable:
-            response.status === 429 ||
-            response.status === 408 ||
-            response.status >= 500,
+          status,
+          retryable: [408, 429, 500, 502, 503, 504].includes(status),
         },
       },
     );
@@ -195,7 +234,7 @@ export async function chatCompletion(
       "ProviderError",
       `${params.providerLabel} returned an empty translation.`,
       {
-        context: meta,
+        context: { ...meta, retryable: false },
         stage: "translation",
       },
     );

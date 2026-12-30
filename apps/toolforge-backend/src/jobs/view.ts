@@ -4,7 +4,7 @@ import type {
   SectionNode,
   SectionSelection,
 } from "../domain/types.js";
-import { partialErrors } from "../quota.js";
+import { partialErrors, permanentFailures } from "../quota.js";
 
 export function toJobView(job: JobRecord): JobView {
   const outputAvailable =
@@ -42,6 +42,9 @@ export function toJobView(job: JobRecord): JobView {
     expiresAt: job.expiresAt,
     cancelRequested: Boolean(job.cancelRequestedAt),
     outputAvailable,
+    canRetry:
+      job.status === "failed" &&
+      !permanentFailures.includes(job.errorCode ?? ""),
     canFinalizePartial:
       job.status === "failed" &&
       !!job.expiresAt &&

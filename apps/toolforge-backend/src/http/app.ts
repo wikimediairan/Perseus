@@ -690,11 +690,11 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
 
   const requeue = async (c: Context<AppEnv>, keepSource: boolean) => {
     const job = await getOwnedJob(store, c);
-    if (job.status !== "failed") {
+    if (job.status !== "failed" || (!keepSource && !toJobView(job).canRetry)) {
       throw new ApiError(
         409,
         "JOB_NOT_RETRYABLE",
-        "Only a failed job can be retried.",
+        "This job cannot be retried. Check the failure details.",
       );
     }
 
