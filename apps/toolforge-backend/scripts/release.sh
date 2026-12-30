@@ -46,7 +46,7 @@ for line in reversed(sys.stdin.readlines()):
     except ValueError:
         continue
     if isinstance(entry, dict) and entry.get("event") == "started" and entry.get("service") == "perseus-worker":
-        print(entry["version"], entry["workerId"])
+        print(entry["version"], entry["workerId"], entry.get("model",""))
         break'
 }
 
@@ -55,7 +55,8 @@ verify() {
   for attempt in {1..30}; do
     version=$(health) || version=
     worker=$(worker_start) || worker=
-    if [[ "$version" == "$expected" ]] && running perseus-api && running perseus-worker &&
+    if [[ "$version" == "$expected" ]] &&
+      { [[ ! -f "$live/checked-model" ]] || [[ "$worker" == *" $(cat "$live/checked-model")" ]]; } && running perseus-api && running perseus-worker &&
       [[ "$worker" != "$old_worker" && ( "$worker" == "$expected worker-"* || "$worker" == "legacy worker-"* ) ]]; then
       echo "API healthy ($version), both jobs running on node22, worker startup confirmed"
       return 0
@@ -75,7 +76,8 @@ node -e 'if (process.versions.node.split(".")[0] !== "22") process.exit(1)'
 npm ci --omit=dev --ignore-scripts --no-fund --no-audit
 node --check dist/api.js
 node --check dist/worker.js
-node dist/check-model.js
+node dist/check-model.js > checked-model
+test -s checked-model
 node --input-type=module -e 'import {DOMParser} from "linkedom"; if (new DOMParser().parseFromString("<p>ok</p>", "text/html").querySelector("p").textContent !== "ok") process.exit(1)'
 npm run migrate
 touch prepared

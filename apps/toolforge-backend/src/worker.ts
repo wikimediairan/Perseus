@@ -24,7 +24,7 @@ async function main(): Promise<void> {
   process.on("SIGTERM", () => shutdown("SIGTERM"));
   process.on("SIGINT", () => shutdown("SIGINT"));
 
-  log("worker", "info", "started", { workerId });
+  log("worker", "info", "started", { workerId, model: config.model });
 
   while (!stopping) {
     const now = Date.now();

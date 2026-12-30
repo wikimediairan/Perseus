@@ -49,6 +49,7 @@ async function checkModel() {
       Number(pricing.request ?? 0) === 0,
   );
   if (!supported) throw new Error("No compatible endpoint");
+  console.log(config.model);
 }
 
 checkModel().catch(() => {

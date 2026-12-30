@@ -17,6 +17,7 @@ export interface NineRouterProviderConfig {
 export const WIKIMEDIA_MODELS = [
   "google/gemma-4-31b-it",
   "google/gemini-3.1-flash-lite",
+  "deepseek/deepseek-v4-pro",
   "deepseek/deepseek-v4.1-flash",
   "mistralai/mistral-large-4-0",
   "tencent/hy-mt2-30b-a3b",

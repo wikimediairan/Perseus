@@ -15,6 +15,7 @@ const longHtml = `<p>${"Alpha ".repeat(310)}</p><p>${"Bravo ".repeat(310)}</p>`;
 const html = `<p>${intro}</p><h2>History</h2><p>${"Old history. ".repeat(180)}</p><h3>Recent</h3><p>Modern era.</p>`;
 const config = loadConfig({
   PUBLIC_BASE_URL: "https://test.example",
+  PERSEUS_MODEL: "deepseek/deepseek-v4-pro",
   DB_HOST: "test",
   DB_USER: "test",
   DB_NAME: "test",
