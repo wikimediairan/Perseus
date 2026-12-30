@@ -1,0 +1,38 @@
+#perseus-gadget-root .perseus-code {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--perseus-border);
+  border-radius: 4px;
+  padding: 7px;
+  margin: 13px 0 8px;
+}
+
+#perseus-gadget-root .perseus-details {
+  margin-top: 13px;
+}
+
+#perseus-gadget-root .perseus-details summary {
+  color: var(--perseus-blue-dark);
+  cursor: pointer;
+}
+
+#perseus-gadget-root .perseus-log {
+  text-align: start;
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 260px;
+  background: #202122;
+  color: #f8f9fa;
+  border-radius: 5px;
+  padding: 10px;
+  font:
+    12px / 1.5 ui-monospace,
+    Consolas,
+    monospace;
+}
+
+#perseus-gadget-root .perseus-copy-fallback {
+  position: fixed;
+  opacity: 0;
+  pointer-events: none;
+}

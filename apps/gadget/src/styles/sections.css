@@ -1,0 +1,45 @@
+#perseus-gadget-root .perseus-tree {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  padding-inline-start: 13px;
+  border-inline-start: 1px solid var(--perseus-border);
+}
+
+#perseus-gadget-root .perseus-section {
+  margin: 5px 0;
+}
+
+#perseus-gadget-root .perseus-section-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+
+#perseus-gadget-root .perseus-section-label,
+#perseus-gadget-root .perseus-own-text,
+#perseus-gadget-root .perseus-lead {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 7px;
+  cursor: pointer;
+}
+
+#perseus-gadget-root .perseus-section-label {
+  font-weight: 600;
+}
+
+#perseus-gadget-root .perseus-own-text {
+  font-size: 12px;
+  color: var(--perseus-muted);
+}
+
+#perseus-gadget-root .perseus-lead {
+  margin-top: 9px;
+}
+
+#perseus-gadget-root input[type="checkbox"] {
+  margin-top: 5px;
+  flex: 0 0 auto;
+}

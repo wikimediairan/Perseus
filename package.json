@@ -10,6 +10,8 @@
     "format": "biome format --write .",
     "dev:desktop": "pnpm --filter perseus-desktop tauri dev",
     "build": "nx run-many -t build",
+    "build:gadget": "pnpm --filter perseus-gadget build",
+    "test:gadget": "pnpm --filter perseus-gadget test",
     "build:core": "pnpm --filter @perseus/core build",
     "build:desktop": "pnpm --filter perseus-desktop tauri build",
     "build:toolforge": "pnpm --filter perseus-toolforge-backend build:toolforge",

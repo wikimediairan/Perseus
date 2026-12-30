@@ -367,6 +367,15 @@ importers:
         specifier: ^8.1.5
         version: 8.2.1(@types/node@26.2.0)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.23.11)(yaml@2.9.0)
 
+  apps/gadget:
+    devDependencies:
+      esbuild:
+        specifier: 0.28.1
+        version: 0.28.1
+      linkedom:
+        specifier: 0.18.15
+        version: 0.18.15
+
   apps/toolforge-backend:
     dependencies:
       '@hono/node-server':

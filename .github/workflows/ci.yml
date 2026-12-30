@@ -41,10 +41,11 @@ jobs:
           pnpm --filter perseus-backend typecheck
           pnpm --filter perseus-desktop exec tsc --noEmit
 
+      - name: Check committed ResourceLoader files
+        run: pnpm --filter perseus-gadget check
+
       - name: Run tests
-        run: |
-          pnpm test
-          node --test apps/gadget/tests/gadget.test.cjs
+        run: pnpm test
 
       - name: Build workspaces
         run: pnpm build

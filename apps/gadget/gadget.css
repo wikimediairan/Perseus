@@ -1,3 +1,5 @@
+/* Perseus gadget. Generated from apps/gadget/src by pnpm build:gadget. */
+/* src/styles/panel.css */
 #perseus-gadget-root {
   --perseus-border: #c8ccd1;
   --perseus-surface: #fff;
@@ -14,13 +16,11 @@
     "Segoe UI",
     sans-serif;
 }
-
 #perseus-gadget-root *,
 #perseus-gadget-root *::before,
 #perseus-gadget-root *::after {
   box-sizing: border-box;
 }
-
 #perseus-gadget-root .perseus-launcher {
   position: fixed;
   z-index: 10000;
@@ -36,28 +36,27 @@
   font: inherit;
   font-weight: 700;
 }
-
 #perseus-gadget-root .perseus-panel {
   position: fixed;
   z-index: 10001;
   inset-block: 0;
-  right: 0;
+  inset-inline-start: 0;
   width: min(440px, 100vw);
   max-width: 100vw;
+  overflow-wrap: anywhere;
   background: var(--perseus-surface);
   box-shadow: -4px 0 20px rgb(0 0 0 / 23%);
-  border-left: 1px solid var(--perseus-border);
-  text-align: right;
+  border-inline-end: 1px solid var(--perseus-border);
+  text-align: start;
   display: flex;
   flex-direction: column;
 }
-
 #perseus-gadget-root .perseus-panel[hidden] {
   display: none;
 }
-
 #perseus-gadget-root .perseus-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -65,32 +64,26 @@
   padding: 13px 17px;
   flex: 0 0 auto;
 }
-
 #perseus-gadget-root h2,
 #perseus-gadget-root h3,
 #perseus-gadget-root p {
   margin: 0;
 }
-
 #perseus-gadget-root h2 {
   font-size: 20px;
 }
-
 #perseus-gadget-root h3 {
   font-size: 16px;
   margin-bottom: 10px;
 }
-
 #perseus-gadget-root p + p {
   margin-top: 8px;
 }
-
 #perseus-gadget-root .perseus-body {
   overflow-y: auto;
   padding: 16px;
   flex: 1 1 auto;
 }
-
 #perseus-gadget-root .perseus-card {
   border: 1px solid var(--perseus-border);
   border-radius: 8px;
@@ -99,6 +92,7 @@
   background: var(--perseus-surface);
 }
 
+/* src/styles/controls.css */
 #perseus-gadget-root .perseus-estimate {
   margin-block: 14px;
   padding: 12px;
@@ -107,20 +101,17 @@
   border-radius: 6px;
   font-variant-numeric: tabular-nums;
 }
-
 #perseus-gadget-root .perseus-estimate dl {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 5px 10px;
   margin: 10px 0;
 }
-
 #perseus-gadget-root .perseus-estimate dd {
   margin: 0;
   text-align: end;
   font-weight: 600;
 }
-
 #perseus-gadget-root .perseus-account {
   display: flex;
   align-items: center;
@@ -129,12 +120,10 @@
   margin-bottom: 15px;
   color: var(--perseus-muted);
 }
-
 #perseus-gadget-root button,
 #perseus-gadget-root input {
   font: inherit;
 }
-
 #perseus-gadget-root button:focus-visible,
 #perseus-gadget-root input:focus-visible,
 #perseus-gadget-root a:focus-visible,
@@ -142,7 +131,6 @@
   outline: 2px solid var(--perseus-blue);
   outline-offset: 2px;
 }
-
 #perseus-gadget-root .perseus-button,
 #perseus-gadget-root .perseus-primary,
 #perseus-gadget-root .perseus-target {
@@ -153,27 +141,23 @@
   padding: 6px 11px;
   cursor: pointer;
 }
-
 #perseus-gadget-root .perseus-primary {
   background: var(--perseus-blue);
   border-color: var(--perseus-blue-dark);
   color: #fff;
   font-weight: 700;
 }
-
 #perseus-gadget-root .perseus-target.is-selected {
   background: #eaf3ff;
   color: var(--perseus-blue-dark);
   border-color: var(--perseus-blue);
   font-weight: 700;
 }
-
 #perseus-gadget-root button:disabled,
 #perseus-gadget-root input:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
-
 #perseus-gadget-root .perseus-link-button,
 #perseus-gadget-root .perseus-close {
   border: 0;
@@ -182,7 +166,6 @@
   padding: 5px;
   cursor: pointer;
 }
-
 #perseus-gadget-root .perseus-actions,
 #perseus-gadget-root .perseus-targets {
   display: flex;
@@ -190,36 +173,30 @@
   gap: 8px;
   margin-top: 12px;
 }
-
 #perseus-gadget-root .perseus-start {
   margin-top: 15px;
   width: 100%;
 }
-
 #perseus-gadget-root .perseus-source-title,
 #perseus-gadget-root .perseus-job-title {
   font-weight: 700;
   overflow-wrap: anywhere;
   margin-bottom: 9px;
 }
-
 #perseus-gadget-root .perseus-progress {
   width: 100%;
   height: 14px;
   margin: 8px 0;
   accent-color: var(--perseus-blue);
 }
-
 #perseus-gadget-root .perseus-label {
   font-weight: 700;
   margin-top: 14px;
 }
-
 #perseus-gadget-root .perseus-muted {
   color: var(--perseus-muted);
   font-size: 13px;
 }
-
 #perseus-gadget-root .perseus-note,
 #perseus-gadget-root .perseus-notice,
 #perseus-gadget-root .perseus-error,
@@ -229,47 +206,42 @@
   margin-bottom: 12px;
   overflow-wrap: anywhere;
 }
-
 #perseus-gadget-root .perseus-note {
   background: #f8f9fa;
   border-inline-start: 3px solid #72777d;
 }
-
 #perseus-gadget-root .perseus-notice {
   background: #eaf3ff;
   border-inline-start: 3px solid var(--perseus-blue);
 }
-
 #perseus-gadget-root .perseus-error {
   background: #fee7e6;
   border-inline-start: 3px solid var(--perseus-error);
   color: #8b1c1c;
 }
-
 #perseus-gadget-root .perseus-success {
   background: #eaf6ea;
   border-inline-start: 3px solid #14866d;
   font-weight: 700;
 }
 
+/* src/styles/sections.css */
 #perseus-gadget-root .perseus-tree {
   list-style: none;
   margin: 8px 0 0;
-  padding: 0 13px 0 0;
-  border-right: 1px solid var(--perseus-border);
+  padding: 0;
+  padding-inline-start: 13px;
+  border-inline-start: 1px solid var(--perseus-border);
 }
-
 #perseus-gadget-root .perseus-section {
   margin: 5px 0;
 }
-
 #perseus-gadget-root .perseus-section-row {
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 5px 12px;
 }
-
 #perseus-gadget-root .perseus-section-label,
 #perseus-gadget-root .perseus-own-text,
 #perseus-gadget-root .perseus-lead {
@@ -278,25 +250,22 @@
   gap: 7px;
   cursor: pointer;
 }
-
 #perseus-gadget-root .perseus-section-label {
   font-weight: 600;
 }
-
 #perseus-gadget-root .perseus-own-text {
   font-size: 12px;
   color: var(--perseus-muted);
 }
-
 #perseus-gadget-root .perseus-lead {
   margin-top: 9px;
 }
-
-#perseus-gadget-root input[type="checkbox"] {
+#perseus-gadget-root input[type=checkbox] {
   margin-top: 5px;
   flex: 0 0 auto;
 }
 
+/* src/styles/details.css */
 #perseus-gadget-root .perseus-code {
   display: block;
   width: 100%;
@@ -305,19 +274,15 @@
   padding: 7px;
   margin: 13px 0 8px;
 }
-
 #perseus-gadget-root .perseus-details {
   margin-top: 13px;
 }
-
 #perseus-gadget-root .perseus-details summary {
   color: var(--perseus-blue-dark);
   cursor: pointer;
 }
-
 #perseus-gadget-root .perseus-log {
-  direction: ltr;
-  text-align: left;
+  text-align: start;
   white-space: pre-wrap;
   overflow: auto;
   max-height: 260px;
@@ -330,20 +295,37 @@
     Consolas,
     monospace;
 }
-
 #perseus-gadget-root .perseus-copy-fallback {
   position: fixed;
   opacity: 0;
   pointer-events: none;
 }
 
+/* src/styles/responsive.css */
 @media (max-width: 600px) {
   #perseus-gadget-root .perseus-launcher {
     inset-block-end: 12px;
     inset-inline-end: 12px;
   }
-
   #perseus-gadget-root .perseus-panel {
     width: 100vw;
   }
 }
+
+/* src/styles/language.css */
+#perseus-gadget-root .perseus-language {
+  display: grid;
+  font-size: 12px;
+  gap: 2px;
+}
+#perseus-gadget-root .perseus-language select {
+  font: inherit;
+  font-size: 14px;
+  color: var(--perseus-text);
+  background: var(--perseus-surface);
+  border: 1px solid var(--perseus-border);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+/* src/index.css */

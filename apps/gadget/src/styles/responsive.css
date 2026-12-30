@@ -1,0 +1,10 @@
+@media (max-width: 600px) {
+  #perseus-gadget-root .perseus-launcher {
+    inset-block-end: 12px;
+    inset-inline-end: 12px;
+  }
+
+  #perseus-gadget-root .perseus-panel {
+    width: 100vw;
+  }
+}
