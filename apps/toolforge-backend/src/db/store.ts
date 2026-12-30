@@ -3,6 +3,7 @@ import type {
   ChunkRecord,
   EventLevel,
   GadgetCodeRecord,
+  InterfaceLanguage,
   JobEventRecord,
   JobRecord,
   JobStatus,
@@ -54,6 +55,7 @@ export interface Store {
   init(): Promise<void>;
 
   upsertUser(wikimediaUserId: string, username: string): Promise<UserRecord>;
+  setLanguage(userId: string, language: InterfaceLanguage): Promise<void>;
   findUserById(id: string): Promise<UserRecord | null>;
 
   createSession(

@@ -7,6 +7,7 @@ import type {
   ChunkRecord,
   EventLevel,
   GadgetCodeRecord,
+  InterfaceLanguage,
   JobEventRecord,
   JobRecord,
   JobStatus,
@@ -24,6 +25,7 @@ import { MariaLedger } from "./quota.js";
 import type { CreateJobInput, Store, UpdateJobPatch } from "./store.js";
 
 interface UserRow extends RowDataPacket {
+  interface_language: InterfaceLanguage | null;
   id: string;
   wikimedia_user_id: string;
   username: string;
@@ -41,6 +43,7 @@ interface SessionRow extends RowDataPacket {
   u_id: string;
   u_wikimedia_user_id: string;
   u_username: string;
+  interface_language: InterfaceLanguage | null;
   u_created_at: Date;
   u_updated_at: Date;
 }
@@ -150,6 +153,7 @@ function mapUser(row: UserRow): UserRecord {
     id: row.id,
     wikimediaUserId: row.wikimedia_user_id,
     username: row.username,
+    language: row.interface_language,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -280,6 +284,15 @@ export class MariaStore implements Store {
     return mapUser(row);
   }
 
+  async setLanguage(
+    userId: string,
+    language: InterfaceLanguage,
+  ): Promise<void> {
+    await this.pool.execute(
+      "UPDATE users SET interface_language = ?, updated_at = NOW(3) WHERE id = ?",
+      [language, userId],
+    );
+  }
   async findUserById(id: string): Promise<UserRecord | null> {
     const [rows] = await this.pool.execute<UserRow[]>(
       `SELECT * FROM users WHERE id = ? LIMIT 1`,
@@ -306,7 +319,7 @@ export class MariaStore implements Store {
     const [rows] = await this.pool.execute<SessionRow[]>(
       `SELECT s.id, s.user_id, s.token_hash, s.expires_at, s.created_at,
               s.revoked_at, u.id AS u_id, u.wikimedia_user_id AS u_wikimedia_user_id,
-              u.username AS u_username, u.created_at AS u_created_at,
+              u.username AS u_username,u.interface_language, u.created_at AS u_created_at,
               u.updated_at AS u_updated_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
@@ -322,6 +335,7 @@ export class MariaStore implements Store {
         id: row.u_id,
         wikimediaUserId: row.u_wikimedia_user_id,
         username: row.u_username,
+        language: row.interface_language,
         createdAt: row.u_created_at.toISOString(),
         updatedAt: row.u_updated_at.toISOString(),
       },

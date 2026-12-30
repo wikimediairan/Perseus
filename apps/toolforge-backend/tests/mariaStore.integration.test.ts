@@ -55,6 +55,9 @@ describe.skipIf(!enabled)(
         await secondStore.init();
         const user = await firstStore.upsertUser(newId(), "IntegrationTester");
         userId = user.id;
+        expect(user.language).toBeNull();
+        await firstStore.setLanguage(user.id, "tg");
+        expect((await secondStore.findUserById(user.id))?.language).toBe("tg");
         const source: SourcePage = {
           wiki: "enwiki",
           domain: "en.wikipedia.org",

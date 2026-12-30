@@ -57,6 +57,7 @@ export interface AppDependencies {
   config: AppConfig;
 }
 
+const interfaceLanguage = z.enum(["en", "fa", "tg"]);
 const targetWikiSchema = z.enum(["fa", "tg"]);
 const sourceSchema = z.object({
   wiki: z.string().min(1).max(32),
@@ -120,29 +121,60 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function errorPage(message: string): string {
+const loginText = {
+  fa: {
+    title: "ورود به پرسیوس",
+    handoff:
+      "در حال بازگرداندن نتیجه به ویکی… اگر پنجره بسته نشد، این کد را در پنل پرسیوس وارد کنید:",
+    failure: "ورود به پرسیوس ناموفق بود",
+    retry: "این پنجره را ببندید و دوباره وارد شوید.",
+  },
+  en: {
+    title: "Sign in to Perseus",
+    handoff:
+      "Returning to Wikipedia… If this window stays open, enter this code in the Perseus panel.",
+    failure: "Perseus sign-in failed",
+    retry: "Close this window and sign in again.",
+  },
+  tg: {
+    title: "Воридшавӣ ба Perseus",
+    handoff:
+      "Бозгашт ба Википедия… Агар равзана пӯшида нашавад, ин рамзро дар лавҳаи Perseus ворид кунед.",
+    failure: "Воридшавӣ ба Perseus ноком шуд",
+    retry: "Равзанаро пӯшед ва дубора ворид шавед.",
+  },
+};
+function loginLanguage(value?: string) {
+  return interfaceLanguage.safeParse(value).data ?? "fa";
+}
+function errorPage(lang: keyof typeof loginText): string {
+  const text = loginText[lang];
   return `<!doctype html>
-<html lang="fa" dir="rtl">
-<head><meta charset="utf-8"><title>Perseus</title></head>
+<html lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}">
+<head><meta charset="utf-8"><title>${text.failure}</title></head>
 <body style="font-family: system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; line-height: 1.8">
-<h1>ورود به پرسیوس ناموفق بود</h1>
-<p>${escapeHtml(message)}</p>
-<p>می‌توانید این پنجره را ببندید و دوباره تلاش کنید.</p>
+<h1>${text.failure}</h1>
+<p>${text.retry}</p>
 </body></html>`;
 }
 
-function completePage(code: string, origin: string): string {
+function completePage(
+  code: string,
+  origin: string,
+  lang: keyof typeof loginText,
+): string {
+  const text = loginText[lang];
   const codeJson = JSON.stringify(code);
   const originJson = JSON.stringify(origin);
   return `<!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}">
 <head>
   <meta charset="utf-8">
-  <title>Perseus — ورود</title>
+  <title>${text.title}</title>
 </head>
 <body style="font-family: system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; line-height: 1.8">
-  <h1>ورود به پرسیوس</h1>
-  <p>در حال بازگرداندن نتیجه به ویکی… اگر پنجره بسته نشد، این کد را در پنل پرسیوس وارد کنید:</p>
+  <h1>${text.title}</h1>
+  <p>${text.handoff}</p>
   <p><code style="direction:ltr; display:inline-block; padding:.4rem .6rem; background:#f3f4f6; border-radius:.4rem">${escapeHtml(code)}</code></p>
   <script>
     (function () {
@@ -265,7 +297,7 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
       );
     }
 
-    const state = newToken("os", 32);
+    const state = `${newToken("os", 32)}.${loginLanguage(c.req.query("lang"))}`;
     const now = new Date();
     await store.createOAuthState({
       stateHash: sha256(state),
@@ -282,15 +314,16 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
     c.header("Cache-Control", "no-store");
     const code = c.req.query("code");
     const state = c.req.query("state");
+    const lang = loginLanguage(state?.split(".").at(-1));
 
     if (!code || !state) {
-      return c.html(errorPage("پاسخ OAuth ناقص بود."), 400);
+      return c.html(errorPage(lang), 400);
     }
 
     try {
       const record = await store.consumeOAuthState(sha256(state));
       if (!record) {
-        return c.html(errorPage("وضعیت OAuth معتبر یا منقضی شده است."), 400);
+        return c.html(errorPage(lang), 400);
       }
 
       const accessToken = await exchangeCode(config, code);
@@ -308,20 +341,19 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
 
       const completeUrl = new URL("/auth/complete", config.publicBaseUrl);
       completeUrl.searchParams.set("code", issued.code);
+      completeUrl.searchParams.set("lang", lang);
       return c.redirect(completeUrl.toString());
-    } catch (error) {
-      const message = isApiError(error)
-        ? error.message
-        : "خطای غیرمنتظره در ورود رخ داد.";
-      return c.html(errorPage(message), 400);
+    } catch {
+      return c.html(errorPage(lang), 400);
     }
   });
 
   app.get("/auth/complete", async (c) => {
+    const lang = loginLanguage(c.req.query("lang"));
     c.header("Cache-Control", "no-store");
     const code = c.req.query("code");
     if (!code) {
-      return c.html(errorPage("کد ورود در نشانی وجود ندارد."), 400);
+      return c.html(errorPage(lang), 400);
     }
 
     const record = await store.findGadgetCode(sha256(code));
@@ -330,14 +362,14 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
       record.redeemedAt ||
       new Date(record.expiresAt).getTime() <= Date.now()
     ) {
-      return c.html(errorPage("کد ورود نامعتبر یا منقضی شده است."), 400);
+      return c.html(errorPage(lang), 400);
     }
 
     c.header(
       "Content-Security-Policy",
       "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
     );
-    return c.html(completePage(code, record.origin));
+    return c.html(completePage(code, record.origin, lang));
   });
 
   app.post("/auth/token", async (c) => {
@@ -370,11 +402,19 @@ export function createApp(deps: AppDependencies): Hono<AppEnv> {
     return c.json({ ok: true });
   });
 
+  app.post("/v1/me/language", async (c) => {
+    const { language } = await parseBody(
+      c,
+      z.object({ language: interfaceLanguage }).strict(),
+    );
+    await store.setLanguage(c.get("user").id, language);
+    return c.json({ language });
+  });
   app.get("/v1/me", async (c) => {
     const user = c.get("user");
     const active = await store.getActiveJob(user.id);
     return c.json({
-      user: { id: user.id, username: user.username },
+      user: { id: user.id, username: user.username, language: user.language },
       activeJob: active ? toJobView(active) : null,
       quota: await store.ledger.balance(user.id, config.quota ?? defaults),
     });

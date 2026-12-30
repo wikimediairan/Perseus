@@ -153,7 +153,9 @@ export interface JobEventRecord {
   createdAt: string;
 }
 
+export type InterfaceLanguage = "en" | "fa" | "tg";
 export interface UserRecord {
+  language: InterfaceLanguage | null;
   id: string;
   wikimediaUserId: string;
   username: string;

@@ -476,3 +476,37 @@ it("only lets the owner explicitly finalize a recoverable partial job once", asy
   });
   expect((await request()).status).toBe(409);
 });
+
+it("persists interface language across sessions without changing other accounts", async () => {
+  const { app, store, user, token } = await fixture();
+  const path = "/v1/me/language";
+  const change = (language: string) =>
+    app.request(path, {
+      method: "POST",
+      headers: { ...bearer(token), "Content-Type": "application/json" },
+      body: JSON.stringify({ language }),
+    });
+  expect((await app.request(path, { method: "POST" })).status).toBe(401);
+  for (const language of ["fa", "en", "tg"])
+    expect((await change(language)).status).toBe(200);
+  expect((await change("fr")).status).toBe(400);
+  await store.upsertUser("42", "Renamed");
+  await store.createSession(
+    user.id,
+    sha256("second"),
+    new Date(Date.now() + 60000),
+  );
+  const me = await app.request("/v1/me", { headers: bearer("second") });
+  expect(await me.json()).toMatchObject({ user: { language: "tg" } });
+  expect((await store.upsertUser("43", "Other")).language).toBeNull();
+});
+it.each(["en", "fa", "tg"])(
+  "localizes sign-in failures for %s",
+  async (lang) => {
+    const { app } = await fixture();
+    const response = await app.request(`/auth/complete?lang=${lang}`);
+    expect(await response.text()).toContain(
+      `lang="${lang}" dir="${lang === "fa" ? "rtl" : "ltr"}"`,
+    );
+  },
+);

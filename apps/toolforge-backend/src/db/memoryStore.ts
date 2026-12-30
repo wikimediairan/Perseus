@@ -3,6 +3,7 @@ import type {
   ChunkRecord,
   EventLevel,
   GadgetCodeRecord,
+  InterfaceLanguage,
   JobEventRecord,
   JobRecord,
   JobStatus,
@@ -91,6 +92,7 @@ export class MemoryStore implements Store {
     }
 
     const user: UserRecord = {
+      language: null,
       id: newId(),
       wikimediaUserId,
       username,
@@ -102,6 +104,14 @@ export class MemoryStore implements Store {
     return copy(user);
   }
 
+  async setLanguage(
+    userId: string,
+    language: InterfaceLanguage,
+  ): Promise<void> {
+    const user = this.users.get(userId);
+    if (!user) throw new Error("Unknown user");
+    user.language = language;
+  }
   async findUserById(id: string): Promise<UserRecord | null> {
     const user = this.users.get(id);
     return user ? copy(user) : null;
